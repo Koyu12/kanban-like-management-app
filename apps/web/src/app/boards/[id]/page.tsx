@@ -6,12 +6,13 @@ import {
   type DragEndEvent,
   KeyboardSensor,
   PointerSensor,
-  useDroppable,
+  useDndContext,
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
 import {
   arrayMove,
+  horizontalListSortingStrategy,
   SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
@@ -27,7 +28,13 @@ import {
   type ColumnInput,
 } from '@kanban/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, Pencil, Trash2, UserRound } from 'lucide-react';
+import {
+  CalendarDays,
+  GripVertical,
+  Pencil,
+  Trash2,
+  UserRound,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Suspense, useId, useState } from 'react';
@@ -128,6 +135,38 @@ export default function BoardPage() {
     await refresh();
   }
 
+  /** Same as a Card Move: apply at once, save, snap back on failure. */
+  async function moveColumn({ active, over }: DragEndEvent) {
+    const prev = board.data;
+    if (!prev || !over) return;
+    const oldIndex = prev.columns.findIndex((c) => c.id === active.id);
+    // Over a Column, or over one of its Cards (pointer drags only see Columns).
+    const newIndex = prev.columns.findIndex(
+      (c) => c.id === over.id || c.cards.some((k) => k.id === over.id),
+    );
+    if (oldIndex < 0 || newIndex < 0 || oldIndex === newIndex) return;
+    const columns = arrayMove(prev.columns, oldIndex, newIndex);
+    const column = columns[newIndex]!;
+    setMoveError(null);
+    await queryClient.cancelQueries({ queryKey: ['board', id] });
+    queryClient.setQueryData(['board', id], { ...prev, columns });
+    try {
+      await api(`/columns/${column.id}/move`, {
+        body: {
+          beforeId: columns[newIndex - 1]?.id ?? null,
+          afterId: columns[newIndex + 1]?.id ?? null,
+        },
+        schema: ColumnSchema,
+      });
+    } catch (e) {
+      queryClient.setQueryData(['board', id], prev);
+      setMoveError(
+        `Could not Move “${column.name}”: ${e instanceof Error ? e.message : 'something went wrong'}`,
+      );
+    }
+    await refresh();
+  }
+
   async function addColumn(input: ColumnInput) {
     await api(`/boards/${id}/columns`, { body: input, schema: ColumnSchema });
     await refresh();
@@ -155,17 +194,26 @@ export default function BoardPage() {
               id={dndId}
               sensors={sensors}
               collisionDetection={closestCorners}
-              onDragEnd={moveCard}
+              onDragEnd={(e) =>
+                e.active.data.current?.type === 'column'
+                  ? moveColumn(e)
+                  : moveCard(e)
+              }
             >
-              {board.data.columns.map((column) => (
-                <ColumnView
-                  key={column.id}
-                  column={column}
-                  members={board.data.members}
-                  labels={board.data.labels}
-                  onChange={refresh}
-                />
-              ))}
+              <SortableContext
+                items={board.data.columns.map((c) => c.id)}
+                strategy={horizontalListSortingStrategy}
+              >
+                {board.data.columns.map((column) => (
+                  <ColumnView
+                    key={column.id}
+                    column={column}
+                    members={board.data.members}
+                    labels={board.data.labels}
+                    onChange={refresh}
+                  />
+                ))}
+              </SortableContext>
             </DndContext>
             <div className="w-72 shrink-0">
               <NameForm
@@ -203,8 +251,16 @@ function ColumnView({
   onChange: () => Promise<unknown>;
 }) {
   const [renaming, setRenaming] = useState(false);
-  // Lets a Card drop on an empty Column, or below its last Card.
-  const { setNodeRef } = useDroppable({ id: column.id });
+  // Also the drop target that lets a Card land in an empty Column, or below its last Card.
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: column.id, data: { type: 'column' } });
 
   async function rename(input: ColumnInput) {
     await api(`/columns/${column.id}`, {
@@ -224,11 +280,25 @@ function ColumnView({
   return (
     <section
       ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
       aria-label={column.name}
       data-testid="column"
-      className="w-72 shrink-0 rounded-lg border bg-muted/40 p-3"
+      data-dragging={isDragging}
+      className="w-72 shrink-0 rounded-lg border bg-muted/40 p-3 data-[dragging=true]:opacity-50"
     >
       <div className="flex items-center gap-1">
+        {/* Drag it, or focus it and press Space, then the arrow keys, then Space. */}
+        <Button
+          ref={setActivatorNodeRef}
+          variant="ghost"
+          size="icon-sm"
+          className="cursor-grab"
+          {...attributes}
+          {...listeners}
+          aria-label={`Move ${column.name}`}
+        >
+          <GripVertical />
+        </Button>
         <h2 className="flex-1 truncate font-medium">{column.name}</h2>
         <Dialog open={renaming} onOpenChange={setRenaming}>
           <DialogTrigger
@@ -310,7 +380,13 @@ function CardView({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: card.id });
+  } = useSortable({
+    id: card.id,
+    // While a Column is dragged, only Columns are drop targets.
+    disabled: {
+      droppable: useDndContext().active?.data.current?.type === 'column',
+    },
+  });
   return (
     <li>
       <Link

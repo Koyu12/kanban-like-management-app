@@ -1,5 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { type Column, generateKeyBetween } from '@kanban/shared';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  type Column,
+  type ColumnMove,
+  generateKeyBetween,
+} from '@kanban/shared';
 import { BoardsService } from '../boards/boards.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -44,6 +52,34 @@ export class ColumnsService {
     return this.prisma.column.update({
       where: { id: columnId },
       data: { name },
+      select: columnFields,
+    });
+  }
+
+  /** Writes only the moved Column's row: a key between its new neighbours. */
+  async move(
+    columnId: string,
+    userId: string,
+    input: ColumnMove,
+  ): Promise<Column> {
+    const column = await this.findForUser(columnId, userId);
+    const neighbour = async (id: string | null | undefined) => {
+      if (!id) return null;
+      const n = await this.prisma.column.findUnique({ where: { id } });
+      if (!n || n.boardId !== column.boardId || n.id === columnId)
+        throw new BadRequestException(
+          'Neighbours must be Columns on this Board',
+        );
+      return n.position;
+    };
+    const before = await neighbour(input.beforeId);
+    const after = await neighbour(input.afterId);
+    // fractional-indexing silently swaps out-of-order keys, so check here.
+    if (before && after && before >= after)
+      throw new BadRequestException('beforeId must come before afterId');
+    return this.prisma.column.update({
+      where: { id: columnId },
+      data: { position: generateKeyBetween(before, after) },
       select: columnFields,
     });
   }
