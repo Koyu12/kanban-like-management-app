@@ -3,34 +3,23 @@
 import { HealthResponseSchema, UserSchema } from '@kanban/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
-
-class UnauthorizedError extends Error {}
-
-async function fetchHealth() {
-  // Same-origin: Next.js forwards /api/* to the API.
-  const res = await fetch('/api/health');
-  if (!res.ok) throw new Error(`API answered ${res.status}`);
-  return HealthResponseSchema.parse(await res.json());
-}
-
-async function fetchMe() {
-  const res = await fetch('/api/users/me');
-  if (res.status === 401) throw new UnauthorizedError();
-  if (!res.ok) throw new Error(`API answered ${res.status}`);
-  return UserSchema.parse(await res.json());
-}
+import { Button } from '@/components/ui/button';
+import { api, useSignInOnUnauthorized } from '@/lib/api';
+import { BoardsSection } from './boards-section';
 
 export default function HomePage() {
   const router = useRouter();
-  const health = useQuery({ queryKey: ['health'], queryFn: fetchHealth });
-  const me = useQuery({ queryKey: ['me'], queryFn: fetchMe, retry: false });
-
+  const health = useQuery({
+    queryKey: ['health'],
+    queryFn: () => api('/health', { schema: HealthResponseSchema }),
+  });
+  const me = useQuery({
+    queryKey: ['me'],
+    queryFn: () => api('/users/me', { schema: UserSchema }),
+    retry: false,
+  });
   // The cookie let the proxy through but the session is gone (expired or revoked).
-  const signedOut = me.error instanceof UnauthorizedError;
-  useEffect(() => {
-    if (signedOut) router.replace('/sign-in?next=%2F');
-  }, [signedOut, router]);
+  useSignInOnUnauthorized(me.error);
 
   async function signOut() {
     await fetch('/api/auth/sign-out', {
@@ -46,9 +35,9 @@ export default function HomePage() {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Kanban</h1>
         {me.isSuccess && (
-          <button type="button" onClick={signOut} className="underline">
+          <Button variant="link" onClick={signOut}>
             Sign out
-          </button>
+          </Button>
         )}
       </div>
       {me.isSuccess && (
@@ -56,7 +45,8 @@ export default function HomePage() {
           Signed in as {me.data.email}
         </p>
       )}
-      <p className="mt-4" data-testid="health">
+      {me.isSuccess && <BoardsSection />}
+      <p className="mt-8 text-sm text-muted-foreground" data-testid="health">
         {health.isPending && 'Checking API…'}
         {health.isError && `API unreachable: ${health.error.message}`}
         {health.isSuccess &&

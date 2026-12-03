@@ -4,6 +4,7 @@ import { APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { AuthModule } from '@thallesp/nestjs-better-auth';
 import { ZodSerializerInterceptor, ZodValidationPipe } from 'nestjs-zod';
 import { createAuth } from './auth/auth';
+import { BoardsModule } from './boards/boards.module';
 import { type Env, validateEnv } from './env';
 import { HealthController } from './health/health.controller';
 import { PrismaModule } from './prisma/prisma.module';
@@ -24,6 +25,7 @@ import { UsersController } from './users/users.controller';
         auth: createAuth(prisma, config),
       }),
     }),
+    BoardsModule,
   ],
   controllers: [HealthController, UsersController],
   providers: [

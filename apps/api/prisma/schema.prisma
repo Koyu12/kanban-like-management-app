@@ -21,6 +21,7 @@ model User {
   updatedAt     DateTime  @updatedAt
   sessions      Session[]
   accounts      Account[]
+  boardMembers  BoardMember[]
 
   @@map("user")
 }
@@ -70,4 +71,29 @@ model Verification {
 
   @@index([identifier])
   @@map("verification")
+}
+
+model Board {
+  id        String        @id @default(uuid())
+  name      String
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  members   BoardMember[]
+}
+
+enum BoardRole {
+  OWNER
+  EDITOR
+}
+
+model BoardMember {
+  boardId   String
+  board     Board     @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      BoardRole
+  createdAt DateTime  @default(now())
+
+  @@id([boardId, userId])
+  @@index([userId])
 }
