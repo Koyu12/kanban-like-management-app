@@ -99,7 +99,27 @@ describe('boards', () => {
     expect(list.body).toEqual([]);
   });
 
-  // Editor gets 403 on delete: untestable through HTTP until Board Members can be added (#10).
+  it('lets an Editor rename but not delete a Board', async () => {
+    const owner = await signUp(app);
+    const editor = await signUp(app);
+    const board = await createBoard(owner.cookie, 'Shared');
+    await api()
+      .post(`/api/boards/${board.id}/members`)
+      .set('Cookie', owner.cookie)
+      .send({ email: editor.email });
+    const url = `/api/boards/${board.id}`;
+
+    const rename = await api()
+      .patch(url)
+      .set('Cookie', editor.cookie)
+      .send({ name: 'Renamed' });
+    const del = await api().delete(url).set('Cookie', editor.cookie);
+    const read = await api().get(url).set('Cookie', owner.cookie);
+
+    expect(rename.status).toBe(200);
+    expect(del.status).toBe(403);
+    expect(read.body.name).toBe('Renamed');
+  });
 
   it('answers 404 to a non-Board-Member on every Board endpoint', async () => {
     const owner = await signUp(app);

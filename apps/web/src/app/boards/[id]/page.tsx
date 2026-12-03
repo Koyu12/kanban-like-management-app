@@ -4,6 +4,7 @@ import { BoardSummarySchema } from '@kanban/shared';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { BoardMembers } from '@/components/board-members';
 import { api, ApiError, useSignInOnUnauthorized } from '@/lib/api';
 
 // shortcut: shows only the Board name; Columns and Cards arrive with #6/#7.
@@ -26,7 +27,10 @@ export default function BoardPage() {
         <p className="mt-4">Board not found.</p>
       )}
       {board.isSuccess && (
-        <h1 className="mt-4 text-2xl font-semibold">{board.data.name}</h1>
+        <>
+          <h1 className="mt-4 text-2xl font-semibold">{board.data.name}</h1>
+          <BoardMembers boardId={id} role={board.data.role} />
+        </>
       )}
     </main>
   );
