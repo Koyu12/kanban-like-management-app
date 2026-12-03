@@ -79,6 +79,7 @@ model Board {
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
   members   BoardMember[]
+  columns   Column[]
 }
 
 enum BoardRole {
@@ -96,4 +97,15 @@ model BoardMember {
 
   @@id([boardId, userId])
   @@index([userId])
+}
+
+model Column {
+  id       String @id @default(uuid())
+  boardId  String
+  board    Board  @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  name     String
+  // Fractional-indexing key (ADR 0004); the migration sets COLLATE "C" so keys sort bytewise.
+  position String @db.Text
+
+  @@index([boardId, position])
 }

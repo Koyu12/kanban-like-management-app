@@ -7,6 +7,7 @@ import { createAuth } from './auth/auth';
 import { SignInMethodsController } from './auth/sign-in-methods.controller';
 import { BoardMembersModule } from './board-members/board-members.module';
 import { BoardsModule } from './boards/boards.module';
+import { ColumnsModule } from './columns/columns.module';
 import { type Env, validateEnv } from './env';
 import { HealthController } from './health/health.controller';
 import { PrismaModule } from './prisma/prisma.module';
@@ -29,6 +30,7 @@ import { UsersController } from './users/users.controller';
     }),
     BoardsModule,
     BoardMembersModule,
+    ColumnsModule,
   ],
   controllers: [HealthController, SignInMethodsController, UsersController],
   providers: [

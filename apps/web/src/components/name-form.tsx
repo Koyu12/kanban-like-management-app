@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { BoardInputSchema, type BoardInput } from '@kanban/shared';
+import { BoardInputSchema } from '@kanban/shared';
 import { useId } from 'react';
 import { useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
@@ -9,19 +9,28 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ApiError } from '@/lib/api';
 
-/** Board name field for create and rename; API field errors land next to the field. */
-export function BoardNameForm({
+type NameInput = { name: string };
+
+/**
+ * One name field for create and rename of a Board or Column (pass the
+ * Column schema and label); API field errors land next to the field.
+ */
+export function NameForm({
   defaultName = '',
+  label = 'Board name',
+  schema = BoardInputSchema,
   submitLabel,
   onSubmit,
 }: {
   defaultName?: string;
+  label?: string;
+  schema?: typeof BoardInputSchema;
   submitLabel: string;
-  onSubmit: (input: BoardInput) => Promise<unknown>;
+  onSubmit: (input: NameInput) => Promise<unknown>;
 }) {
   const id = useId();
-  const form = useForm<BoardInput>({
-    resolver: zodResolver(BoardInputSchema),
+  const form = useForm<NameInput>({
+    resolver: zodResolver(schema),
     defaultValues: { name: defaultName },
   });
   const { errors, isSubmitting } = form.formState;
@@ -42,11 +51,11 @@ export function BoardNameForm({
     <form onSubmit={submit} noValidate className="flex items-start gap-2">
       <div className="flex flex-1 flex-col gap-1">
         <Label htmlFor={id} className="sr-only">
-          Board name
+          {label}
         </Label>
         <Input
           id={id}
-          placeholder="Board name"
+          placeholder={label}
           aria-invalid={!!errors.name}
           aria-describedby={errors.name ? `${id}-error` : undefined}
           {...form.register('name')}
