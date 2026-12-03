@@ -1,8 +1,27 @@
 'use client';
 
 import {
+  closestCorners,
+  DndContext,
+  type DragEndEvent,
+  KeyboardSensor,
+  PointerSensor,
+  useDroppable,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import {
   type Board,
   BoardSchema,
+  CardSchema,
   ColumnInputSchema,
   ColumnSchema,
   type ColumnInput,
@@ -11,7 +30,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, Pencil, Trash2, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { Suspense, useState } from 'react';
+import { Suspense, useId, useState } from 'react';
 import { BoardMembers } from '@/components/board-members';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { NameForm } from '@/components/name-form';
@@ -39,6 +58,74 @@ export default function BoardPage() {
   useSignInOnUnauthorized(board.error);
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: ['board', id] });
+  const [moveError, setMoveError] = useState<string | null>(null);
+  const dndId = useId(); // stable ids keep SSR and client markup equal
+  const sensors = useSensors(
+    // A short distance keeps a plain click opening the Card.
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    // Space picks up and drops; Enter still opens the Card.
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+      keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space'] },
+    }),
+  );
+
+  /** Applies the Move at once, then saves it; a rejected Move snaps back. */
+  async function moveCard({ active, over }: DragEndEvent) {
+    const prev = board.data;
+    if (!prev || !over) return;
+    const cardId = String(active.id);
+    const overId = String(over.id);
+    const from = prev.columns.find((c) => c.cards.some((k) => k.id === cardId));
+    const to =
+      prev.columns.find((c) => c.id === overId) ??
+      prev.columns.find((c) => c.cards.some((k) => k.id === overId));
+    if (!from || !to) return;
+    const card = from.cards.find((k) => k.id === cardId)!;
+    let cards: Board['columns'][number]['cards'];
+    if (from === to) {
+      const oldIndex = to.cards.indexOf(card);
+      const overIndex = to.cards.findIndex((k) => k.id === overId);
+      const newIndex = overIndex < 0 ? to.cards.length - 1 : overIndex;
+      if (newIndex === oldIndex) return;
+      cards = arrayMove(to.cards, oldIndex, newIndex);
+    } else {
+      // Dropped on a Card: take its place; on the Column itself: go last.
+      const at = to.cards.findIndex((k) => k.id === overId);
+      cards = [...to.cards];
+      cards.splice(at < 0 ? cards.length : at, 0, card);
+    }
+    const index = cards.indexOf(card);
+    const next: Board = {
+      ...prev,
+      columns: prev.columns.map((c) =>
+        c === to
+          ? { ...c, cards }
+          : c === from
+            ? { ...c, cards: c.cards.filter((k) => k !== card) }
+            : c,
+      ),
+    };
+    setMoveError(null);
+    await queryClient.cancelQueries({ queryKey: ['board', id] });
+    queryClient.setQueryData(['board', id], next);
+    try {
+      await api(`/cards/${cardId}/move`, {
+        body: {
+          columnId: to.id,
+          beforeId: cards[index - 1]?.id ?? null,
+          afterId: cards[index + 1]?.id ?? null,
+        },
+        schema: CardSchema,
+      });
+    } catch (e) {
+      queryClient.setQueryData(['board', id], prev);
+      setMoveError(
+        `Could not Move “${card.title}”: ${e instanceof Error ? e.message : 'something went wrong'}`,
+      );
+    }
+    await refresh();
+  }
 
   async function addColumn(input: ColumnInput) {
     await api(`/boards/${id}/columns`, { body: input, schema: ColumnSchema });
@@ -57,15 +144,27 @@ export default function BoardPage() {
       {board.isSuccess && (
         <>
           <h1 className="mt-4 text-2xl font-semibold">{board.data.name}</h1>
+          {moveError && (
+            <p role="alert" className="mt-4 text-destructive">
+              {moveError}
+            </p>
+          )}
           <div className="mt-6 flex flex-1 items-start gap-4 overflow-x-auto pb-4">
-            {board.data.columns.map((column) => (
-              <ColumnView
-                key={column.id}
-                column={column}
-                members={board.data.members}
-                onChange={refresh}
-              />
-            ))}
+            <DndContext
+              id={dndId}
+              sensors={sensors}
+              collisionDetection={closestCorners}
+              onDragEnd={moveCard}
+            >
+              {board.data.columns.map((column) => (
+                <ColumnView
+                  key={column.id}
+                  column={column}
+                  members={board.data.members}
+                  onChange={refresh}
+                />
+              ))}
+            </DndContext>
             <div className="w-72 shrink-0">
               <NameForm
                 label="Column name"
@@ -95,6 +194,8 @@ function ColumnView({
   onChange: () => Promise<unknown>;
 }) {
   const [renaming, setRenaming] = useState(false);
+  // Lets a Card drop on an empty Column, or below its last Card.
+  const { setNodeRef } = useDroppable({ id: column.id });
 
   async function rename(input: ColumnInput) {
     await api(`/columns/${column.id}`, {
@@ -113,6 +214,7 @@ function ColumnView({
 
   return (
     <section
+      ref={setNodeRef}
       aria-label={column.name}
       data-testid="column"
       className="w-72 shrink-0 rounded-lg border bg-muted/40 p-3"
@@ -160,40 +262,78 @@ function ColumnView({
           onConfirm={remove}
         />
       </div>
-      <ul className="mt-3 flex flex-col gap-2">
-        {column.cards.map((card) => (
-          <li key={card.id}>
-            <Link
-              href={{ query: { card: card.id } }}
-              scroll={false}
-              data-testid="card"
-              className="block rounded-md border bg-background p-2 text-sm shadow-xs hover:bg-accent"
-            >
-              <span className="block break-words">{card.title}</span>
-              {card.dueDate && (
-                <span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                  <CalendarDays className="size-3" aria-hidden />
-                  <span className="sr-only">Due</span>
-                  <time dateTime={card.dueDate}>
-                    {formatDate(card.dueDate)}
-                  </time>
-                </span>
-              )}
-              {card.assigneeId && (
-                <span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                  <UserRound className="size-3" aria-hidden />
-                  <span className="sr-only">Assignee</span>
-                  {members.find((m) => m.userId === card.assigneeId)?.name}
-                </span>
-              )}
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <SortableContext
+        items={column.cards.map((c) => c.id)}
+        strategy={verticalListSortingStrategy}
+      >
+        <ul className="mt-3 flex min-h-2 flex-col gap-2">
+          {column.cards.map((card) => (
+            <CardView
+              key={card.id}
+              card={card}
+              assignee={members.find((m) => m.userId === card.assigneeId)}
+            />
+          ))}
+        </ul>
+      </SortableContext>
       <div className="mt-3">
         <AddCardForm columnId={column.id} onAdded={onChange} />
       </div>
     </section>
+  );
+}
+
+/** Drag it, or focus it and press Space, then the arrow keys, then Space. */
+function CardView({
+  card,
+  assignee,
+}: {
+  card: Board['columns'][number]['cards'][number];
+  assignee: Board['members'][number] | undefined;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: card.id });
+  return (
+    <li>
+      <Link
+        ref={setNodeRef}
+        style={{
+          transform: CSS.Translate.toString(transform),
+          transition,
+        }}
+        {...attributes}
+        {...listeners}
+        // A native link drag would cancel the pointer drag.
+        draggable={false}
+        href={{ query: { card: card.id } }}
+        scroll={false}
+        data-testid="card"
+        className="block rounded-md border bg-background p-2 text-sm shadow-xs hover:bg-accent data-[dragging=true]:opacity-50"
+        data-dragging={isDragging}
+      >
+        <span className="block break-words">{card.title}</span>
+        {card.dueDate && (
+          <span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+            <CalendarDays className="size-3" aria-hidden />
+            <span className="sr-only">Due</span>
+            <time dateTime={card.dueDate}>{formatDate(card.dueDate)}</time>
+          </span>
+        )}
+        {assignee && (
+          <span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+            <UserRound className="size-3" aria-hidden />
+            <span className="sr-only">Assignee</span>
+            {assignee.name}
+          </span>
+        )}
+      </Link>
+    </li>
   );
 }
 
