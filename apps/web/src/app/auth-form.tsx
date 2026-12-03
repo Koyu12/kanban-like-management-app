@@ -1,5 +1,7 @@
 'use client';
 
+import { SignInMethodsSchema } from '@kanban/shared';
+import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
@@ -28,12 +30,72 @@ function safeNext(next: string | undefined) {
   return next?.startsWith('/') && !next.startsWith('//') ? next : '/';
 }
 
-export function AuthForm({ mode, next }: { mode: Mode; next?: string }) {
+// Better Auth sends the User back with `?error=<code>` when GitHub sign-in fails.
+function oauthErrorMessage(code: string | undefined) {
+  if (!code) return null;
+  if (code === 'account_not_linked') {
+    return 'A User with this email already signed up with a password. Sign in with your email and password instead.';
+  }
+  return `GitHub sign-in failed (${code}). Try again.`;
+}
+
+async function fetchSignInMethods() {
+  const res = await fetch('/api/sign-in-methods');
+  if (!res.ok) throw new Error(`Sign-in methods failed: ${res.status}`);
+  return SignInMethodsSchema.parse(await res.json());
+}
+
+export function AuthForm({
+  mode,
+  next,
+  oauthError,
+}: {
+  mode: Mode;
+  next?: string;
+  oauthError?: string;
+}) {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() =>
+    oauthErrorMessage(oauthError),
+  );
   const [pending, setPending] = useState(false);
+  const methods = useQuery({
+    queryKey: ['sign-in-methods'],
+    queryFn: fetchSignInMethods,
+  });
   const copy = COPY[mode];
   const target = safeNext(next);
+
+  async function continueWithGitHub() {
+    setError(null);
+    setPending(true);
+    try {
+      const res = await fetch('/api/auth/sign-in/social', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider: 'github',
+          callbackURL: target,
+          // Back to this page, where Better Auth's `?error=` is shown.
+          errorCallbackURL: `/${mode}?next=${encodeURIComponent(target)}`,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        url?: string;
+        message?: string;
+      } | null;
+      if (!res.ok || !data?.url) {
+        setError(data?.message ?? `Something went wrong (${res.status})`);
+        setPending(false);
+        return;
+      }
+      // Leaves the app for GitHub, so pending stays on.
+      window.location.assign(data.url);
+    } catch {
+      setError('Could not reach the server. Check your connection.');
+      setPending(false);
+    }
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -118,6 +180,16 @@ export function AuthForm({ mode, next }: { mode: Mode; next?: string }) {
           {copy.submit}
         </button>
       </form>
+      {methods.data?.github && (
+        <button
+          type="button"
+          onClick={continueWithGitHub}
+          disabled={pending}
+          className="mt-4 w-full rounded border px-3 py-2 disabled:opacity-50"
+        >
+          Continue with GitHub
+        </button>
+      )}
       <p className="mt-4 text-sm">
         {copy.switchText}{' '}
         <Link href={switchHref} className="underline">
