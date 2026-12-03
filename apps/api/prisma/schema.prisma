@@ -21,6 +21,8 @@ model User {
   updatedAt     DateTime  @updatedAt
   sessions      Session[]
   accounts      Account[]
+  boardMembers  BoardMember[]
+  assignedCards Card[]
 
   @@map("user")
 }
@@ -70,4 +72,82 @@ model Verification {
 
   @@index([identifier])
   @@map("verification")
+}
+
+model Board {
+  id        String        @id @default(uuid())
+  name      String
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  members   BoardMember[]
+  columns   Column[]
+  labels    Label[]
+}
+
+enum BoardRole {
+  OWNER
+  EDITOR
+}
+
+model BoardMember {
+  boardId   String
+  board     Board     @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      BoardRole
+  createdAt DateTime  @default(now())
+
+  @@id([boardId, userId])
+  @@index([userId])
+}
+
+model Column {
+  id       String @id @default(uuid())
+  boardId  String
+  board    Board  @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  name     String
+  // Fractional-indexing key (ADR 0004); the migration sets COLLATE "C" so keys sort bytewise.
+  position String @db.Text
+  cards    Card[]
+
+  @@index([boardId, position])
+}
+
+model Card {
+  id          String    @id @default(uuid())
+  columnId    String
+  column      Column    @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  dueDate     DateTime? @db.Date
+  assigneeId  String?
+  assignee    User?     @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  // Fractional-indexing key (ADR 0004); the migration sets COLLATE "C" so keys sort bytewise.
+  position    String    @db.Text
+  labels      CardLabel[]
+
+  @@index([columnId, position])
+  @@index([assigneeId])
+}
+
+model Label {
+  id      String      @id @default(uuid())
+  boardId String
+  board   Board       @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  name    String
+  // #RRGGBB
+  color   String
+  cards   CardLabel[]
+
+  @@index([boardId])
+}
+
+model CardLabel {
+  cardId  String
+  card    Card   @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  labelId String
+  label   Label  @relation(fields: [labelId], references: [id], onDelete: Cascade)
+
+  @@id([cardId, labelId])
+  @@index([labelId])
 }
