@@ -15,13 +15,18 @@ import {
   ApiNotFoundResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { BoardInputSchema, BoardSummarySchema } from '@kanban/shared';
+import {
+  BoardInputSchema,
+  BoardSchema,
+  BoardSummarySchema,
+} from '@kanban/shared';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import { createZodDto, ZodResponse } from 'nestjs-zod';
 import { BoardsService } from './boards.service';
 
 class BoardInputDto extends createZodDto(BoardInputSchema) {}
 class BoardSummaryDto extends createZodDto(BoardSummarySchema) {}
+class BoardDto extends createZodDto(BoardSchema) {}
 
 @ApiTags('boards')
 @ApiCookieAuth()
@@ -43,9 +48,9 @@ export class BoardsController {
 
   @Get(':id')
   @ApiNotFoundResponse({ description: 'No such Board, or not a Board Member' })
-  @ZodResponse({ type: BoardSummaryDto })
+  @ZodResponse({ type: BoardDto })
   get(@Session() session: UserSession, @Param('id') id: string) {
-    return this.boards.findForUser(id, session.user.id);
+    return this.boards.get(id, session.user.id);
   }
 
   @Patch(':id')

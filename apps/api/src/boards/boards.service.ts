@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { BoardSummary } from '@kanban/shared';
+import type { Board, BoardSummary } from '@kanban/shared';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
@@ -23,6 +23,17 @@ export class BoardsService {
     if (!membership) throw new NotFoundException('Board not found');
     const { board, role } = membership;
     return { id: board.id, name: board.name, role };
+  }
+
+  /** The whole Board in one read, Columns sorted by Position. */
+  async get(boardId: string, userId: string): Promise<Board> {
+    const board = await this.findForUser(boardId, userId);
+    const columns = await this.prisma.column.findMany({
+      where: { boardId },
+      orderBy: { position: 'asc' },
+      select: { id: true, name: true },
+    });
+    return { ...board, columns };
   }
 
   async listForUser(userId: string): Promise<BoardSummary[]> {

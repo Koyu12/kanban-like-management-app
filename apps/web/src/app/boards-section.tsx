@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { BoardNameForm } from '@/components/board-name-form';
+import { NameForm } from '@/components/name-form';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import {
@@ -41,10 +41,7 @@ export function BoardsSection() {
     <section className="mt-8">
       <h2 className="text-lg font-semibold">Your Boards</h2>
       <div className="mt-3">
-        <BoardNameForm
-          submitLabel="Create Board"
-          onSubmit={create.mutateAsync}
-        />
+        <NameForm submitLabel="Create Board" onSubmit={create.mutateAsync} />
       </div>
       {boards.isPending && <p className="mt-4">Loading Boards…</p>}
       {boards.isError && !boards.isPending && (
@@ -115,7 +112,7 @@ function BoardRow({ board }: { board: BoardSummary }) {
           <DialogHeader>
             <DialogTitle>Rename Board</DialogTitle>
           </DialogHeader>
-          <BoardNameForm
+          <NameForm
             defaultName={board.name}
             submitLabel="Rename"
             onSubmit={rename}

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ColumnSchema } from './column';
 
 export const BoardRoleSchema = z.enum(['OWNER', 'EDITOR']);
 
@@ -25,3 +26,10 @@ export const BoardSummarySchema = z.object({
 export type BoardSummary = z.infer<typeof BoardSummarySchema>;
 
 export const BoardListSchema = z.array(BoardSummarySchema);
+
+/** The whole Board in one read: the Board page renders from this alone. */
+export const BoardSchema = BoardSummarySchema.extend({
+  columns: z.array(ColumnSchema),
+});
+
+export type Board = z.infer<typeof BoardSchema>;

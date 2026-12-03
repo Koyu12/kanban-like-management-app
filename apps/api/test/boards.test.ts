@@ -62,7 +62,12 @@ describe('boards', () => {
       .set('Cookie', user.cookie);
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ id: board.id, name: 'Roadmap', role: 'OWNER' });
+    expect(res.body).toEqual({
+      id: board.id,
+      name: 'Roadmap',
+      role: 'OWNER',
+      columns: [],
+    });
   });
 
   it('renames a Board', async () => {
