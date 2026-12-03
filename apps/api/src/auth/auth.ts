@@ -19,7 +19,7 @@ export function createAuth(
     // Defaults allow 3 requests per 10s per IP on /sign-in* and /sign-up*.
     // shortcut: memory store is per process, switch to `storage: 'database'` when running more than one API instance.
     // shortcut: the client IP comes from X-Forwarded-For as sent, which a client can spoof and the Next rewrite
-    // does not set; set `advanced.ipAddress.trustedProxies` once the hosting chain is known (deploy ticket).
+    // does not set; set `advanced.ipAddress.trustedProxies` once the hosting chain is known (#14).
     rateLimit: { enabled: true },
     // Cookies are httpOnly and SameSite=Lax by default, and Secure (with a `__Secure-` prefix) whenever BETTER_AUTH_URL is https.
     // Serves the auth API reference at /api/auth/reference.
