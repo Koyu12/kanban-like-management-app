@@ -122,7 +122,6 @@ export function CardDialog({
         <DialogHeader>
           <DialogTitle>Edit Card</DialogTitle>
         </DialogHeader>
-        {/* Keyed so the form resets when another Card opens. */}
         {card && (
           <CardLabelsField
             card={card}
@@ -130,6 +129,7 @@ export function CardDialog({
             onChange={onChange}
           />
         )}
+        {/* Keyed so the form resets when another Card opens. */}
         {card && (
           <CardEditForm
             key={card.id}
