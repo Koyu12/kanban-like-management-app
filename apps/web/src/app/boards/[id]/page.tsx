@@ -1,17 +1,17 @@
 'use client';
 
 import {
+  type Board,
   BoardSchema,
   ColumnInputSchema,
   ColumnSchema,
-  type Column,
   type ColumnInput,
 } from '@kanban/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Trash2 } from 'lucide-react';
+import { CalendarDays, Pencil, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { NameForm } from '@/components/name-form';
 import { Button } from '@/components/ui/button';
@@ -23,6 +23,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { api, ApiError, useSignInOnUnauthorized } from '@/lib/api';
+import { AddCardForm, CardDialog } from './cards';
 
 export default function BoardPage() {
   const { id } = useParams<{ id: string }>();
@@ -68,6 +69,9 @@ export default function BoardPage() {
               />
             </div>
           </div>
+          <Suspense>
+            <CardDialog board={board.data} onChange={refresh} />
+          </Suspense>
         </>
       )}
     </main>
@@ -78,7 +82,7 @@ function ColumnView({
   column,
   onChange,
 }: {
-  column: Column;
+  column: Board['columns'][number];
   onChange: () => Promise<unknown>;
 }) {
   const [renaming, setRenaming] = useState(false);
@@ -147,6 +151,42 @@ function ColumnView({
           onConfirm={remove}
         />
       </div>
+      <ul className="mt-3 flex flex-col gap-2">
+        {column.cards.map((card) => (
+          <li key={card.id}>
+            <Link
+              href={{ query: { card: card.id } }}
+              scroll={false}
+              data-testid="card"
+              className="block rounded-md border bg-background p-2 text-sm shadow-xs hover:bg-accent"
+            >
+              <span className="block break-words">{card.title}</span>
+              {card.dueDate && (
+                <span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                  <CalendarDays className="size-3" aria-hidden />
+                  <span className="sr-only">Due</span>
+                  <time dateTime={card.dueDate}>
+                    {formatDate(card.dueDate)}
+                  </time>
+                </span>
+              )}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3">
+        <AddCardForm columnId={column.id} onAdded={onChange} />
+      </div>
     </section>
   );
+}
+
+/** A YYYY-MM-DD calendar date, shown as written: no time zone shift. */
+function formatDate(date: string) {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
 }

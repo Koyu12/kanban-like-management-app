@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CardSchema } from './card';
 import { ColumnSchema } from './column';
 
 export const BoardRoleSchema = z.enum(['OWNER', 'EDITOR']);
@@ -27,9 +28,9 @@ export type BoardSummary = z.infer<typeof BoardSummarySchema>;
 
 export const BoardListSchema = z.array(BoardSummarySchema);
 
-/** The whole Board in one read: the Board page renders from this alone. */
+/** The whole Board in one read, Columns and their Cards sorted by Position: the Board page renders from this alone. */
 export const BoardSchema = BoardSummarySchema.extend({
-  columns: z.array(ColumnSchema),
+  columns: z.array(ColumnSchema.extend({ cards: z.array(CardSchema) })),
 });
 
 export type Board = z.infer<typeof BoardSchema>;

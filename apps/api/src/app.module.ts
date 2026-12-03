@@ -6,6 +6,7 @@ import { ZodSerializerInterceptor, ZodValidationPipe } from 'nestjs-zod';
 import { createAuth } from './auth/auth';
 import { SignInMethodsController } from './auth/sign-in-methods.controller';
 import { BoardsModule } from './boards/boards.module';
+import { CardsModule } from './cards/cards.module';
 import { ColumnsModule } from './columns/columns.module';
 import { type Env, validateEnv } from './env';
 import { HealthController } from './health/health.controller';
@@ -29,6 +30,7 @@ import { UsersController } from './users/users.controller';
     }),
     BoardsModule,
     ColumnsModule,
+    CardsModule,
   ],
   controllers: [HealthController, SignInMethodsController, UsersController],
   providers: [

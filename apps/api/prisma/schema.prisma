@@ -106,6 +106,20 @@ model Column {
   name     String
   // Fractional-indexing key (ADR 0004); the migration sets COLLATE "C" so keys sort bytewise.
   position String @db.Text
+  cards    Card[]
 
   @@index([boardId, position])
+}
+
+model Card {
+  id          String    @id @default(uuid())
+  columnId    String
+  column      Column    @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  dueDate     DateTime? @db.Date
+  // Fractional-indexing key (ADR 0004); the migration sets COLLATE "C" so keys sort bytewise.
+  position    String    @db.Text
+
+  @@index([columnId, position])
 }
