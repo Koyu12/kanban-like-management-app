@@ -8,7 +8,12 @@ export default defineConfig({
   test: {
     include: ['test/**/*.test.ts'],
     globalSetup: ['test/global-setup.ts'],
-    env: { DATABASE_URL: TEST_DATABASE_URL },
+    env: {
+      NODE_ENV: 'test',
+      DATABASE_URL: TEST_DATABASE_URL,
+      BETTER_AUTH_SECRET: 'test-secret-at-least-32-characters-long',
+      BETTER_AUTH_URL: 'http://localhost:3000',
+    },
     // Test files share one database.
     fileParallelism: false,
     // Booting Nest on a cold transform cache can take longer than the 10s default.
