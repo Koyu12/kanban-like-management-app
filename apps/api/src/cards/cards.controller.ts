@@ -8,18 +8,25 @@ import {
   Post,
 } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
   ApiCookieAuth,
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { CardCreateSchema, CardSchema, CardUpdateSchema } from '@kanban/shared';
+import {
+  CardCreateSchema,
+  CardMoveSchema,
+  CardSchema,
+  CardUpdateSchema,
+} from '@kanban/shared';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import { createZodDto, ZodResponse } from 'nestjs-zod';
 import { CardsService } from './cards.service';
 
 class CardCreateDto extends createZodDto(CardCreateSchema) {}
 class CardUpdateDto extends createZodDto(CardUpdateSchema) {}
+class CardMoveDto extends createZodDto(CardMoveSchema) {}
 class CardDto extends createZodDto(CardSchema) {}
 
 @ApiTags('cards')
@@ -48,6 +55,23 @@ export class CardsController {
     @Body() body: CardUpdateDto,
   ) {
     return this.cards.update(id, session.user.id, body);
+  }
+
+  @Post('cards/:id/move')
+  @HttpCode(200)
+  @ApiBadRequestResponse({
+    description: 'A neighbour is not a Card in the target Column',
+  })
+  @ApiNotFoundResponse({
+    description: 'No such Card or Column, or not a Board Member',
+  })
+  @ZodResponse({ status: 200, type: CardDto })
+  move(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() body: CardMoveDto,
+  ) {
+    return this.cards.move(id, session.user.id, body);
   }
 
   @Delete('cards/:id')

@@ -1,5 +1,14 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { type Card, type CardUpdate, generateKeyBetween } from '@kanban/shared';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  type Card,
+  type CardMove,
+  type CardUpdate,
+  generateKeyBetween,
+} from '@kanban/shared';
 import { BoardsService } from '../boards/boards.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { cardFields, toCard } from './card-row';
@@ -19,6 +28,7 @@ export class CardsService {
     });
     if (!card) throw new NotFoundException('Card not found');
     await this.boards.findForUser(card.column.boardId, userId);
+    return card.column.boardId;
   }
 
   async add(columnId: string, userId: string, title: string): Promise<Card> {
@@ -59,6 +69,41 @@ export class CardsService {
       select: cardFields,
     });
     return toCard(card);
+  }
+
+  /** Writes only the moved Card's row: its Column and a key between its new neighbours. */
+  async move(cardId: string, userId: string, input: CardMove): Promise<Card> {
+    const boardId = await this.checkAccess(cardId, userId);
+    const column = await this.prisma.column.findUnique({
+      where: { id: input.columnId },
+    });
+    // A Column on another Board is as unknown as a missing one.
+    if (column?.boardId !== boardId)
+      throw new NotFoundException('Column not found');
+
+    const neighbour = async (id: string | null | undefined) => {
+      if (!id) return null;
+      const n = await this.prisma.card.findUnique({ where: { id } });
+      if (!n || n.columnId !== input.columnId || n.id === cardId)
+        throw new BadRequestException(
+          'Neighbours must be Cards in the target Column',
+        );
+      return n.position;
+    };
+    const before = await neighbour(input.beforeId);
+    const after = await neighbour(input.afterId);
+    // fractional-indexing silently swaps out-of-order keys, so check here.
+    if (before && after && before >= after)
+      throw new BadRequestException('beforeId must come before afterId');
+    const moved = await this.prisma.card.update({
+      where: { id: cardId },
+      data: {
+        columnId: input.columnId,
+        position: generateKeyBetween(before, after),
+      },
+      select: cardFields,
+    });
+    return toCard(moved);
   }
 
   async delete(cardId: string, userId: string) {

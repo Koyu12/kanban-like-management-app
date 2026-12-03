@@ -35,3 +35,15 @@ export const CardSchema = z.object({
 });
 
 export type Card = z.infer<typeof CardSchema>;
+
+/**
+ * Body of Move: the target Column and the Cards that end up directly above
+ * (`beforeId`) and below (`afterId`) it. The server computes the Position (ADR 0004).
+ */
+export const CardMoveSchema = z.object({
+  columnId: z.string(),
+  beforeId: z.string().nullish(),
+  afterId: z.string().nullish(),
+});
+
+export type CardMove = z.infer<typeof CardMoveSchema>;
