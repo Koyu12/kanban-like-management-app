@@ -1,0 +1,24 @@
+{
+  "name": "kanban-management",
+  "private": true,
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "db:up": "docker compose up -d --wait",
+    "dev": "pnpm db:up && turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "pnpm db:up && turbo run test",
+    "test:e2e": "pnpm db:up && turbo run build --filter=@kanban/shared && playwright test",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.65.2",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.1",
+    "turbo": "^2.11.13",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}
