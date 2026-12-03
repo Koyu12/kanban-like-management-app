@@ -3,9 +3,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { Card, Label, LabelInput, LabelUpdate } from '@kanban/shared';
+import type { Card, Label, LabelInput, LabelEdit } from '@kanban/shared';
 import { BoardsService } from '../boards/boards.service';
 import { cardFields, toCard } from '../cards/card-row';
+import { CardsService } from '../cards/cards.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 const labelFields = { id: true, name: true, color: true } as const;
@@ -15,6 +16,7 @@ export class LabelsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly boards: BoardsService,
+    private readonly cards: CardsService,
   ) {}
 
   /** Board Members only; anyone else gets 404, as does an unknown Label. */
@@ -39,10 +41,10 @@ export class LabelsService {
     });
   }
 
-  async update(
+  async edit(
     labelId: string,
     userId: string,
-    input: LabelUpdate,
+    input: LabelEdit,
   ): Promise<Label> {
     await this.checkAccess(labelId, userId);
     return this.prisma.label.update({
@@ -64,13 +66,7 @@ export class LabelsService {
     userId: string,
     labelIds: string[],
   ): Promise<Card> {
-    const card = await this.prisma.card.findUnique({
-      where: { id: cardId },
-      select: { column: { select: { boardId: true } } },
-    });
-    if (!card) throw new NotFoundException('Card not found');
-    const { boardId } = card.column;
-    await this.boards.findForUser(boardId, userId);
+    const boardId = await this.cards.checkAccess(cardId, userId);
     const ids = [...new Set(labelIds)];
     const found = await this.prisma.label.count({
       where: { id: { in: ids }, boardId },

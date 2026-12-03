@@ -225,4 +225,18 @@ describe('cards', () => {
 
     expect(res.status).toBe(401);
   });
+
+  it('documents the Card endpoints in Swagger', async () => {
+    const res = await api().get('/api/docs-json');
+
+    expect(
+      Object.keys(res.body.paths['/api/columns/{columnId}/cards']),
+    ).toEqual(['post']);
+    expect(Object.keys(res.body.paths['/api/cards/{id}'])).toEqual(
+      expect.arrayContaining(['patch', 'delete']),
+    );
+    expect(Object.keys(res.body.paths['/api/cards/{id}/move'])).toEqual([
+      'post',
+    ]);
+  });
 });

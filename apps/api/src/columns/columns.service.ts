@@ -1,14 +1,7 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
-import {
-  type Column,
-  type ColumnMove,
-  generateKeyBetween,
-} from '@kanban/shared';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import type { Column, ColumnMove } from '@kanban/shared';
 import { BoardsService } from '../boards/boards.service';
+import { positionAtEnd, positionBetween } from '../positions';
 import { PrismaService } from '../prisma/prisma.service';
 
 const columnFields = { id: true, name: true } as const;
@@ -36,13 +29,8 @@ export class ColumnsService {
       where: { boardId },
       orderBy: { position: 'desc' },
     });
-    // shortcut: two concurrent adds can get the same key and tie in order; add a unique index + retry if that matters.
     return this.prisma.column.create({
-      data: {
-        boardId,
-        name,
-        position: generateKeyBetween(last?.position ?? null, null),
-      },
+      data: { boardId, name, position: positionAtEnd(last) },
       select: columnFields,
     });
   }
@@ -63,23 +51,17 @@ export class ColumnsService {
     input: ColumnMove,
   ): Promise<Column> {
     const column = await this.findForUser(columnId, userId);
-    const neighbour = async (id: string | null | undefined) => {
-      if (!id) return null;
-      const n = await this.prisma.column.findUnique({ where: { id } });
-      if (!n || n.boardId !== column.boardId || n.id === columnId)
-        throw new BadRequestException(
-          'Neighbours must be Columns on this Board',
-        );
-      return n.position;
-    };
-    const before = await neighbour(input.beforeId);
-    const after = await neighbour(input.afterId);
-    // fractional-indexing silently swaps out-of-order keys, so check here.
-    if (before && after && before >= after)
-      throw new BadRequestException('beforeId must come before afterId');
+    const position = await positionBetween(
+      (id) =>
+        this.prisma.column.findFirst({
+          where: { id, boardId: column.boardId, NOT: { id: columnId } },
+        }),
+      input,
+      'Neighbours must be Columns on this Board',
+    );
     return this.prisma.column.update({
       where: { id: columnId },
-      data: { position: generateKeyBetween(before, after) },
+      data: { position },
       select: columnFields,
     });
   }

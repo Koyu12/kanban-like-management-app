@@ -20,9 +20,9 @@ export const LabelInputSchema = z.object({
 export type LabelInput = z.infer<typeof LabelInputSchema>;
 
 /** Body of rename / recolour: send only the fields that change. */
-export const LabelUpdateSchema = LabelInputSchema.partial();
+export const LabelEditSchema = LabelInputSchema.partial();
 
-export type LabelUpdate = z.infer<typeof LabelUpdateSchema>;
+export type LabelEdit = z.infer<typeof LabelEditSchema>;
 
 export const LabelSchema = z.object({
   id: z.string(),

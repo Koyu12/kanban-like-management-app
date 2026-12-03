@@ -104,10 +104,12 @@ describe('assignee', () => {
 
     const res = await assign(owner.cookie, cardId, me.body.id);
     const unknown = await assign(owner.cookie, cardId, 'no-such-user');
+    const empty = await assign(owner.cookie, cardId, '');
 
     expect(res.status).toBe(400);
     expect(res.body.message).toBe('The Assignee must be a Board Member.');
     expect(unknown.status).toBe(400);
+    expect(empty.status).toBe(400);
     const board = await readBoard(owner.cookie, boardId);
     expect(board.columns[0]?.cards[0]?.assigneeId).toBeNull();
   });

@@ -12,7 +12,7 @@ export const CardCreateSchema = z.object({ title: CardTitleSchema });
 export type CardCreate = z.infer<typeof CardCreateSchema>;
 
 /** Body of Edit: send only the fields that change; null clears. */
-export const CardUpdateSchema = z
+export const CardEditSchema = z
   .object({
     title: CardTitleSchema,
     description: z
@@ -26,7 +26,7 @@ export const CardUpdateSchema = z
   })
   .partial();
 
-export type CardUpdate = z.infer<typeof CardUpdateSchema>;
+export type CardEdit = z.infer<typeof CardEditSchema>;
 
 /** `dueDate` is a calendar date, YYYY-MM-DD. Positions stay server-side (ADR 0004). */
 export const CardSchema = z.object({

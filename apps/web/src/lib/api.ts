@@ -1,8 +1,6 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-
-/** The session is gone: callers redirect to `/sign-in?next=<path>`. */
-export class UnauthorizedError extends Error {}
+import type { FieldValues, Path, UseFormReturn } from 'react-hook-form';
 
 export type FieldErrors = Record<string, string>;
 
@@ -16,6 +14,9 @@ export class ApiError extends Error {
     super(message);
   }
 }
+
+/** A 401: the session is gone, so callers redirect to `/sign-in?next=<path>`. */
+export class UnauthorizedError extends ApiError {}
 
 type ErrorBody = {
   message?: string;
@@ -44,7 +45,6 @@ export async function api<T = void>(
       body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (res.status === 401) throw new UnauthorizedError();
   if (!res.ok) {
     const data = (await res.json().catch(() => null)) as ErrorBody | null;
     const fieldErrors: FieldErrors = {};
@@ -52,7 +52,8 @@ export async function api<T = void>(
       const field = e.path?.join('.');
       if (field && !fieldErrors[field]) fieldErrors[field] = e.message;
     }
-    throw new ApiError(
+    // Better Auth also answers 401 to a wrong password, with a message to show.
+    throw new (res.status === 401 ? UnauthorizedError : ApiError)(
       res.status,
       data?.message ?? `API answered ${res.status}`,
       fieldErrors,
@@ -70,4 +71,19 @@ export function useSignInOnUnauthorized(error: unknown) {
     if (signedOut)
       router.replace(`/sign-in?next=${encodeURIComponent(pathname)}`);
   }, [signedOut, router, pathname]);
+}
+
+/** Puts API field errors next to their fields; anything else lands on `fallback`. */
+export function showError<T extends FieldValues>(
+  form: UseFormReturn<T>,
+  e: unknown,
+  fallback: Path<T>,
+) {
+  const fields = e instanceof ApiError ? Object.entries(e.fieldErrors) : [];
+  for (const [field, message] of fields)
+    form.setError(field as Path<T>, { message });
+  if (!fields.length)
+    form.setError(fallback, {
+      message: e instanceof Error ? e.message : 'Something went wrong',
+    });
 }

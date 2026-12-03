@@ -78,6 +78,27 @@ export default function BoardPage() {
     }),
   );
 
+  /** Shows `next` at once, then runs `save`; if it fails, snaps back to `prev`. */
+  async function saveMove(
+    prev: Board,
+    next: Board,
+    name: string,
+    save: () => Promise<unknown>,
+  ) {
+    setMoveError(null);
+    await queryClient.cancelQueries({ queryKey: ['board', id] });
+    queryClient.setQueryData(['board', id], next);
+    try {
+      await save();
+    } catch (e) {
+      queryClient.setQueryData(['board', id], prev);
+      setMoveError(
+        `Could not Move “${name}”: ${e instanceof Error ? e.message : 'something went wrong'}`,
+      );
+    }
+    await refresh();
+  }
+
   /** Applies the Move at once, then saves it; a rejected Move snaps back. */
   async function moveCard({ active, over }: DragEndEvent) {
     const prev = board.data;
@@ -114,25 +135,16 @@ export default function BoardPage() {
             : c,
       ),
     };
-    setMoveError(null);
-    await queryClient.cancelQueries({ queryKey: ['board', id] });
-    queryClient.setQueryData(['board', id], next);
-    try {
-      await api(`/cards/${cardId}/move`, {
+    await saveMove(prev, next, card.title, () =>
+      api(`/cards/${cardId}/move`, {
         body: {
           columnId: to.id,
           beforeId: cards[index - 1]?.id ?? null,
           afterId: cards[index + 1]?.id ?? null,
         },
         schema: CardSchema,
-      });
-    } catch (e) {
-      queryClient.setQueryData(['board', id], prev);
-      setMoveError(
-        `Could not Move “${card.title}”: ${e instanceof Error ? e.message : 'something went wrong'}`,
-      );
-    }
-    await refresh();
+      }),
+    );
   }
 
   /** Same as a Card Move: apply at once, save, snap back on failure. */
@@ -147,24 +159,15 @@ export default function BoardPage() {
     if (oldIndex < 0 || newIndex < 0 || oldIndex === newIndex) return;
     const columns = arrayMove(prev.columns, oldIndex, newIndex);
     const column = columns[newIndex]!;
-    setMoveError(null);
-    await queryClient.cancelQueries({ queryKey: ['board', id] });
-    queryClient.setQueryData(['board', id], { ...prev, columns });
-    try {
-      await api(`/columns/${column.id}/move`, {
+    await saveMove(prev, { ...prev, columns }, column.name, () =>
+      api(`/columns/${column.id}/move`, {
         body: {
           beforeId: columns[newIndex - 1]?.id ?? null,
           afterId: columns[newIndex + 1]?.id ?? null,
         },
         schema: ColumnSchema,
-      });
-    } catch (e) {
-      queryClient.setQueryData(['board', id], prev);
-      setMoveError(
-        `Could not Move “${column.name}”: ${e instanceof Error ? e.message : 'something went wrong'}`,
-      );
-    }
-    await refresh();
+      }),
+    );
   }
 
   async function addColumn(input: ColumnInput) {
@@ -229,7 +232,12 @@ export default function BoardPage() {
             labels={board.data.labels}
             onChange={refresh}
           />
-          <BoardMembers boardId={id} role={board.data.role} />
+          <BoardMembers
+            boardId={id}
+            role={board.data.role}
+            members={board.data.members}
+            onChange={refresh}
+          />
           <Suspense>
             <CardDialog board={board.data} onChange={refresh} />
           </Suspense>

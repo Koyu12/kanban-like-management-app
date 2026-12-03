@@ -132,6 +132,25 @@ describe('columns', () => {
     expect(await columnNames(user.cookie, board.id)).toEqual(['Kept']);
   });
 
+  it('deletes the Cards of a deleted Column', async () => {
+    const user = await signUp(app);
+    const board = await createBoard(user.cookie);
+    const column = await addColumn(user.cookie, board.id, 'Doomed');
+    const card = await api()
+      .post(`/api/columns/${column.id}/cards`)
+      .set('Cookie', user.cookie)
+      .send({ title: 'Write spec' });
+
+    await api().delete(`/api/columns/${column.id}`).set('Cookie', user.cookie);
+    const edit = await api()
+      .patch(`/api/cards/${card.body.id}`)
+      .set('Cookie', user.cookie)
+      .send({ title: 'Gone' });
+
+    expect(card.status).toBe(201);
+    expect(edit.status).toBe(404);
+  });
+
   it('answers 404 to a non-Board-Member on every Column endpoint', async () => {
     const owner = await signUp(app);
     const stranger = await signUp(app);
@@ -171,5 +190,19 @@ describe('columns', () => {
       .send({ name: 'Anon' });
 
     expect(res.status).toBe(401);
+  });
+
+  it('documents the Column endpoints in Swagger', async () => {
+    const res = await api().get('/api/docs-json');
+
+    expect(
+      Object.keys(res.body.paths['/api/boards/{boardId}/columns']),
+    ).toEqual(['post']);
+    expect(Object.keys(res.body.paths['/api/columns/{id}'])).toEqual(
+      expect.arrayContaining(['patch', 'delete']),
+    );
+    expect(Object.keys(res.body.paths['/api/columns/{id}/move'])).toEqual([
+      'post',
+    ]);
   });
 });

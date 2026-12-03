@@ -16,7 +16,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { api, ApiError } from '@/lib/api';
+import { api, showError } from '@/lib/api';
 
 /** A Label as a colour dot plus its name, readable whatever the colour. */
 export function LabelChip({ label }: { label: BoardLabel }) {
@@ -146,13 +146,7 @@ function LabelForm({
       await onSubmit(input);
       form.reset();
     } catch (e) {
-      const fields = e instanceof ApiError ? Object.entries(e.fieldErrors) : [];
-      for (const [field, message] of fields)
-        form.setError(field as keyof LabelInput, { message });
-      if (!fields.length)
-        form.setError('name', {
-          message: e instanceof Error ? e.message : 'Something went wrong',
-        });
+      showError(form, e, 'name');
     }
   });
 

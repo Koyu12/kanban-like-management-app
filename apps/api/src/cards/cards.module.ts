@@ -7,5 +7,6 @@ import { CardsService } from './cards.service';
   imports: [BoardsModule],
   controllers: [CardsController],
   providers: [CardsService],
+  exports: [CardsService],
 })
 export class CardsModule {}

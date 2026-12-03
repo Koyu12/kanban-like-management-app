@@ -20,14 +20,14 @@ import {
   CardSchema,
   LabelInputSchema,
   LabelSchema,
-  LabelUpdateSchema,
+  LabelEditSchema,
 } from '@kanban/shared';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import { createZodDto, ZodResponse } from 'nestjs-zod';
 import { LabelsService } from './labels.service';
 
 class LabelInputDto extends createZodDto(LabelInputSchema) {}
-class LabelUpdateDto extends createZodDto(LabelUpdateSchema) {}
+class LabelEditDto extends createZodDto(LabelEditSchema) {}
 class LabelDto extends createZodDto(LabelSchema) {}
 class CardLabelsDto extends createZodDto(CardLabelsSchema) {}
 class CardDto extends createZodDto(CardSchema) {}
@@ -52,12 +52,12 @@ export class LabelsController {
   @Patch('labels/:id')
   @ApiNotFoundResponse({ description: 'No such Label, or not a Board Member' })
   @ZodResponse({ type: LabelDto })
-  update(
+  edit(
     @Session() session: UserSession,
     @Param('id') id: string,
-    @Body() body: LabelUpdateDto,
+    @Body() body: LabelEditDto,
   ) {
-    return this.labels.update(id, session.user.id, body);
+    return this.labels.edit(id, session.user.id, body);
   }
 
   @Delete('labels/:id')

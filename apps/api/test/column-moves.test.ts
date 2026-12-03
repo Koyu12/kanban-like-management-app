@@ -47,7 +47,7 @@ describe('Column Moves', () => {
   }
 
   /** Column names in order, as the Board read returns them. */
-  async function order(cookie: string, boardId: string) {
+  async function positions(cookie: string, boardId: string) {
     const res = await api().get(`/api/boards/${boardId}`).set('Cookie', cookie);
     return (res.body as { columns: { name: string }[] }).columns.map(
       (c) => c.name,
@@ -61,7 +61,7 @@ describe('Column Moves', () => {
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ id: ids.C, name: 'C' });
-    expect(await order(cookie, boardId)).toEqual(['C', 'A', 'B']);
+    expect(await positions(cookie, boardId)).toEqual(['C', 'A', 'B']);
   });
 
   it('Moves a Column to the middle and the end', async () => {
@@ -72,11 +72,11 @@ describe('Column Moves', () => {
       afterId: ids.C,
     });
     expect(middle.status).toBe(200);
-    expect(await order(cookie, boardId)).toEqual(['B', 'A', 'C']);
+    expect(await positions(cookie, boardId)).toEqual(['B', 'A', 'C']);
 
     const end = await move(cookie, ids.B, { beforeId: ids.C });
     expect(end.status).toBe(200);
-    expect(await order(cookie, boardId)).toEqual(['A', 'C', 'B']);
+    expect(await positions(cookie, boardId)).toEqual(['A', 'C', 'B']);
   });
 
   it('rejects neighbours that are not Columns of the same Board, in order', async () => {
@@ -93,7 +93,7 @@ describe('Column Moves', () => {
     );
 
     expect(statuses).toEqual([400, 400, 400, 400]);
-    expect(await order(cookie, boardId)).toEqual(['A', 'B', 'C']);
+    expect(await positions(cookie, boardId)).toEqual(['A', 'B', 'C']);
   });
 
   it('answers 404 to a non-Board-Member and for an unknown Column', async () => {
@@ -104,6 +104,6 @@ describe('Column Moves', () => {
     const unknown = await move(cookie, 'no-such-column', {});
 
     expect([byStranger.status, unknown.status]).toEqual([404, 404]);
-    expect(await order(cookie, boardId)).toEqual(['A', 'B', 'C']);
+    expect(await positions(cookie, boardId)).toEqual(['A', 'B', 'C']);
   });
 });

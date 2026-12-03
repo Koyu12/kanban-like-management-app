@@ -6,19 +6,14 @@ import {
   type Card,
   CardCreateSchema,
   CardSchema,
-  CardUpdateSchema,
+  CardEditSchema,
   type CardCreate,
-  type CardUpdate,
+  type CardEdit,
 } from '@kanban/shared';
 import { Trash2 } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useId } from 'react';
-import {
-  type FieldValues,
-  type Path,
-  useForm,
-  type UseFormReturn,
-} from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { CardLabelsField } from '@/components/board-labels';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
@@ -30,22 +25,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { api, ApiError } from '@/lib/api';
-
-/** Puts API field errors next to their fields; anything else lands on `fallback`. */
-function showError<T extends FieldValues>(
-  form: UseFormReturn<T>,
-  e: unknown,
-  fallback: Path<T>,
-) {
-  const fields = e instanceof ApiError ? Object.entries(e.fieldErrors) : [];
-  for (const [field, message] of fields)
-    form.setError(field as Path<T>, { message });
-  if (!fields.length)
-    form.setError(fallback, {
-      message: e instanceof Error ? e.message : 'Something went wrong',
-    });
-}
+import { api, showError } from '@/lib/api';
 
 export function AddCardForm({
   columnId,
@@ -162,8 +142,8 @@ function CardEditForm({
   onDeleted: () => Promise<unknown>;
 }) {
   const id = useId();
-  const form = useForm<CardUpdate>({
-    resolver: zodResolver(CardUpdateSchema),
+  const form = useForm<CardEdit>({
+    resolver: zodResolver(CardEditSchema),
     defaultValues: {
       title: card.title,
       description: card.description ?? '',
@@ -191,13 +171,13 @@ function CardEditForm({
     await onDeleted();
   }
 
-  const fieldError = (field: keyof CardUpdate) =>
+  const fieldError = (field: keyof CardEdit) =>
     errors[field] && (
       <p id={`${id}-${field}-error`} className="text-sm text-destructive">
         {errors[field].message}
       </p>
     );
-  const describedBy = (field: keyof CardUpdate) =>
+  const describedBy = (field: keyof CardEdit) =>
     errors[field] ? `${id}-${field}-error` : undefined;
 
   return (

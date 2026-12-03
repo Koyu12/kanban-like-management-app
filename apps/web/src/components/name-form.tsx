@@ -7,7 +7,7 @@ import { useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ApiError } from '@/lib/api';
+import { showError } from '@/lib/api';
 
 type NameInput = { name: string };
 
@@ -40,10 +40,7 @@ export function NameForm({
       await onSubmit(input);
       form.reset({ name: defaultName });
     } catch (e) {
-      const message =
-        (e instanceof ApiError && e.fieldErrors.name) ||
-        (e instanceof Error ? e.message : 'Something went wrong');
-      form.setError('name', { message });
+      showError(form, e, 'name');
     }
   });
 

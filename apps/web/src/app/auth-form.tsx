@@ -1,10 +1,11 @@
 'use client';
 
-import { SignInMethodsSchema } from '@kanban/shared';
+import { SignInMethodsSchema, SocialSignInSchema } from '@kanban/shared';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { api, ApiError } from '@/lib/api';
 
 type Mode = 'sign-in' | 'sign-up';
 
@@ -39,10 +40,10 @@ function oauthErrorMessage(code: string | undefined) {
   return `GitHub sign-in failed (${code}). Try again.`;
 }
 
-async function fetchSignInMethods() {
-  const res = await fetch('/api/sign-in-methods');
-  if (!res.ok) throw new Error(`Sign-in methods failed: ${res.status}`);
-  return SignInMethodsSchema.parse(await res.json());
+function errorMessage(e: unknown) {
+  return e instanceof ApiError
+    ? e.message
+    : 'Could not reach the server. Check your connection.';
 }
 
 export function AuthForm({
@@ -61,7 +62,7 @@ export function AuthForm({
   const [pending, setPending] = useState(false);
   const methods = useQuery({
     queryKey: ['sign-in-methods'],
-    queryFn: fetchSignInMethods,
+    queryFn: () => api('/sign-in-methods', { schema: SignInMethodsSchema }),
   });
   const copy = COPY[mode];
   const target = safeNext(next);
@@ -70,29 +71,19 @@ export function AuthForm({
     setError(null);
     setPending(true);
     try {
-      const res = await fetch('/api/auth/sign-in/social', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const { url } = await api('/auth/sign-in/social', {
+        body: {
           provider: 'github',
           callbackURL: target,
           // Back to this page, where Better Auth's `?error=` is shown.
           errorCallbackURL: `/${mode}?next=${encodeURIComponent(target)}`,
-        }),
+        },
+        schema: SocialSignInSchema,
       });
-      const data = (await res.json().catch(() => null)) as {
-        url?: string;
-        message?: string;
-      } | null;
-      if (!res.ok || !data?.url) {
-        setError(data?.message ?? `Something went wrong (${res.status})`);
-        setPending(false);
-        return;
-      }
       // Leaves the app for GitHub, so pending stays on.
-      window.location.assign(data.url);
-    } catch {
-      setError('Could not reach the server. Check your connection.');
+      window.location.assign(url);
+    } catch (e) {
+      setError(errorMessage(e));
       setPending(false);
     }
   }
@@ -103,22 +94,11 @@ export function AuthForm({
     setPending(true);
     const body = Object.fromEntries(new FormData(event.currentTarget));
     try {
-      const res = await fetch(`/api/auth/${mode}/email`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => null)) as {
-          message?: string;
-        } | null;
-        setError(data?.message ?? `Something went wrong (${res.status})`);
-        return;
-      }
+      await api(`/auth/${mode}/email`, { body });
       router.replace(target);
       router.refresh();
-    } catch {
-      setError('Could not reach the server. Check your connection.');
+    } catch (e) {
+      setError(errorMessage(e));
     } finally {
       setPending(false);
     }

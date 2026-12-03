@@ -18,14 +18,14 @@ import {
   CardCreateSchema,
   CardMoveSchema,
   CardSchema,
-  CardUpdateSchema,
+  CardEditSchema,
 } from '@kanban/shared';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import { createZodDto, ZodResponse } from 'nestjs-zod';
 import { CardsService } from './cards.service';
 
 class CardCreateDto extends createZodDto(CardCreateSchema) {}
-class CardUpdateDto extends createZodDto(CardUpdateSchema) {}
+class CardEditDto extends createZodDto(CardEditSchema) {}
 class CardMoveDto extends createZodDto(CardMoveSchema) {}
 class CardDto extends createZodDto(CardSchema) {}
 
@@ -49,12 +49,12 @@ export class CardsController {
   @Patch('cards/:id')
   @ApiNotFoundResponse({ description: 'No such Card, or not a Board Member' })
   @ZodResponse({ type: CardDto })
-  update(
+  edit(
     @Session() session: UserSession,
     @Param('id') id: string,
-    @Body() body: CardUpdateDto,
+    @Body() body: CardEditDto,
   ) {
-    return this.cards.update(id, session.user.id, body);
+    return this.cards.edit(id, session.user.id, body);
   }
 
   @Post('cards/:id/move')

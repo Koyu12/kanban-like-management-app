@@ -211,4 +211,18 @@ describe('labels', () => {
       expect.objectContaining({ id: cardId, labelIds: [ux.id] }),
     ]);
   });
+
+  it('documents the Label endpoints in Swagger', async () => {
+    const res = await api().get('/api/docs-json');
+
+    expect(Object.keys(res.body.paths['/api/boards/{boardId}/labels'])).toEqual(
+      ['post'],
+    );
+    expect(Object.keys(res.body.paths['/api/labels/{id}'])).toEqual(
+      expect.arrayContaining(['patch', 'delete']),
+    );
+    expect(Object.keys(res.body.paths['/api/cards/{cardId}/labels'])).toEqual([
+      'put',
+    ]);
+  });
 });

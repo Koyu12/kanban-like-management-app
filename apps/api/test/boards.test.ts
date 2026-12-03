@@ -29,7 +29,7 @@ describe('boards', () => {
     return res.body as { id: string; name: string; role: string };
   }
 
-  it('creates a Board with its creator as Owner and lists it', async () => {
+  it('creates a Board with the User as Owner and lists it', async () => {
     const user = await signUp(app);
 
     const created = await createBoard(user.cookie, 'Roadmap');
@@ -111,6 +111,59 @@ describe('boards', () => {
     expect(res.status).toBe(204);
     expect(read.status).toBe(404);
     expect(list.body).toEqual([]);
+  });
+
+  it('deletes the Columns, Cards, Labels and Board Members with the Board', async () => {
+    const owner = await signUp(app);
+    const editor = await signUp(app);
+    const board = await createBoard(owner.cookie);
+    await api()
+      .post(`/api/boards/${board.id}/members`)
+      .set('Cookie', owner.cookie)
+      .send({ email: editor.email });
+    const column = await api()
+      .post(`/api/boards/${board.id}/columns`)
+      .set('Cookie', owner.cookie)
+      .send({ name: 'To do' });
+    const card = await api()
+      .post(`/api/columns/${column.body.id}/cards`)
+      .set('Cookie', owner.cookie)
+      .send({ title: 'Write spec' });
+    const label = await api()
+      .post(`/api/boards/${board.id}/labels`)
+      .set('Cookie', owner.cookie)
+      .send({ name: 'Bug', color: '#e11d48' });
+
+    const res = await api()
+      .delete(`/api/boards/${board.id}`)
+      .set('Cookie', owner.cookie);
+
+    expect(res.status).toBe(204);
+    const statuses = [
+      (
+        await api()
+          .patch(`/api/columns/${column.body.id}`)
+          .set('Cookie', owner.cookie)
+          .send({ name: 'Gone' })
+      ).status,
+      (
+        await api()
+          .patch(`/api/cards/${card.body.id}`)
+          .set('Cookie', owner.cookie)
+          .send({ title: 'Gone' })
+      ).status,
+      (
+        await api()
+          .patch(`/api/labels/${label.body.id}`)
+          .set('Cookie', owner.cookie)
+          .send({ name: 'Gone' })
+      ).status,
+    ];
+    expect(statuses).toEqual([404, 404, 404]);
+    const editorBoards = await api()
+      .get('/api/boards')
+      .set('Cookie', editor.cookie);
+    expect(editorBoards.body).toEqual([]);
   });
 
   it('lets an Editor rename but not delete a Board', async () => {

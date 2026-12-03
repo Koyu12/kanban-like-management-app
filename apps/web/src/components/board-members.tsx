@@ -3,12 +3,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   AddBoardMemberInputSchema,
-  BoardMemberListSchema,
   BoardMemberSchema,
   type AddBoardMemberInput,
+  type Board,
   type BoardRole,
 } from '@kanban/shared';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { UserMinus } from 'lucide-react';
 import { useId } from 'react';
 import { useForm } from 'react-hook-form';
@@ -16,7 +15,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { api, ApiError } from '@/lib/api';
+import { api, showError } from '@/lib/api';
 
 const roleLabel: Record<BoardRole, string> = {
   OWNER: 'Owner',
@@ -27,21 +26,15 @@ const roleLabel: Record<BoardRole, string> = {
 export function BoardMembers({
   boardId,
   role,
+  members,
+  onChange,
 }: {
   boardId: string;
   role: BoardRole;
+  members: Board['members'];
+  /** Refetches the Board read; removing an Editor also unassigns their Cards. */
+  onChange: () => Promise<unknown>;
 }) {
-  const queryClient = useQueryClient();
-  const queryKey = ['board', boardId, 'members'];
-  const members = useQuery({
-    queryKey,
-    queryFn: () =>
-      api(`/boards/${boardId}/members`, { schema: BoardMemberListSchema }),
-    retry: false,
-  });
-  // Refresh the whole Board too: removing an Editor unassigns their Cards.
-  const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: ['board', boardId] });
   const isOwner = role === 'OWNER';
 
   return (
@@ -54,56 +47,46 @@ export function BoardMembers({
               body: input,
               schema: BoardMemberSchema,
             });
-            await refresh();
+            await onChange();
           }}
         />
       )}
-      {members.isError && (
-        <p role="alert" className="mt-4 text-destructive">
-          Could not load Board Members: {members.error.message}
-        </p>
-      )}
-      {members.isSuccess && (
-        <ul
-          className="mt-4 divide-y rounded-lg border"
-          data-testid="board-members"
-        >
-          {members.data.map((member) => (
-            <li
-              key={member.userId}
-              className="flex items-center gap-3 px-4 py-2"
-            >
-              <div className="flex-1">
-                <p>{member.name}</p>
-                <p className="text-sm text-muted-foreground">{member.email}</p>
-              </div>
-              <span className="text-sm">{roleLabel[member.role]}</span>
-              {isOwner && member.role === 'EDITOR' && (
-                <ConfirmDialog
-                  trigger={
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Remove ${member.name}`}
-                    >
-                      <UserMinus />
-                    </Button>
-                  }
-                  title={`Remove ${member.name}?`}
-                  description="They lose access to this Board right away."
-                  confirmLabel="Remove"
-                  onConfirm={async () => {
-                    await api(`/boards/${boardId}/members/${member.userId}`, {
-                      method: 'DELETE',
-                    });
-                    await refresh();
-                  }}
-                />
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul
+        className="mt-4 divide-y rounded-lg border"
+        data-testid="board-members"
+      >
+        {members.map((member) => (
+          <li key={member.userId} className="flex items-center gap-3 px-4 py-2">
+            <div className="flex-1">
+              <p>{member.name}</p>
+              <p className="text-sm text-muted-foreground">{member.email}</p>
+            </div>
+            <span className="text-sm">{roleLabel[member.role]}</span>
+            {isOwner && member.role === 'EDITOR' && (
+              <ConfirmDialog
+                trigger={
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Remove ${member.name}`}
+                  >
+                    <UserMinus />
+                  </Button>
+                }
+                title={`Remove ${member.name}?`}
+                description="They lose access to this Board right away."
+                confirmLabel="Remove"
+                onConfirm={async () => {
+                  await api(`/boards/${boardId}/members/${member.userId}`, {
+                    method: 'DELETE',
+                  });
+                  await onChange();
+                }}
+              />
+            )}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -125,10 +108,7 @@ function AddBoardMemberForm({
       await onSubmit(input);
       form.reset();
     } catch (e) {
-      const message =
-        (e instanceof ApiError && e.fieldErrors.email) ||
-        (e instanceof Error ? e.message : 'Something went wrong');
-      form.setError('email', { message });
+      showError(form, e, 'email');
     }
   });
 
