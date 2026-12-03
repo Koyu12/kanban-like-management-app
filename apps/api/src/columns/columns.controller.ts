@@ -8,17 +8,23 @@ import {
   Post,
 } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
   ApiCookieAuth,
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { ColumnInputSchema, ColumnSchema } from '@kanban/shared';
+import {
+  ColumnInputSchema,
+  ColumnMoveSchema,
+  ColumnSchema,
+} from '@kanban/shared';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import { createZodDto, ZodResponse } from 'nestjs-zod';
 import { ColumnsService } from './columns.service';
 
 class ColumnInputDto extends createZodDto(ColumnInputSchema) {}
+class ColumnMoveDto extends createZodDto(ColumnMoveSchema) {}
 class ColumnDto extends createZodDto(ColumnSchema) {}
 
 @ApiTags('columns')
@@ -47,6 +53,21 @@ export class ColumnsController {
     @Body() body: ColumnInputDto,
   ) {
     return this.columns.rename(id, session.user.id, body.name);
+  }
+
+  @Post('columns/:id/move')
+  @HttpCode(200)
+  @ApiBadRequestResponse({
+    description: 'A neighbour is not a Column on the same Board',
+  })
+  @ApiNotFoundResponse({ description: 'No such Column, or not a Board Member' })
+  @ZodResponse({ status: 200, type: ColumnDto })
+  move(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() body: ColumnMoveDto,
+  ) {
+    return this.columns.move(id, session.user.id, body);
   }
 
   @Delete('columns/:id')

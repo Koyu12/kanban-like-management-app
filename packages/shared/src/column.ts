@@ -20,3 +20,14 @@ export const ColumnSchema = z.object({
 });
 
 export type Column = z.infer<typeof ColumnSchema>;
+
+/**
+ * Body of Move: the Columns that end up directly left (`beforeId`) and right
+ * (`afterId`) of it. The server computes the Position (ADR 0004).
+ */
+export const ColumnMoveSchema = z.object({
+  beforeId: z.string().nullish(),
+  afterId: z.string().nullish(),
+});
+
+export type ColumnMove = z.infer<typeof ColumnMoveSchema>;

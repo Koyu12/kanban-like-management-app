@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
-test('a User builds a Board and Moves a Card to another Column, and it stays there', async ({
+test('a User builds a Board, Moves a Card and a Column, and both stay there', async ({
   page,
 }) => {
   await page.goto('/sign-up');
@@ -45,4 +45,15 @@ test('a User builds a Board and Moves a Card to another Column, and it stays the
   await page.reload();
   await expect(done.getByTestId('card')).toHaveText(['Write release notes']);
   await expect(todo.getByTestId('card')).toHaveCount(0);
+
+  // Move "Done" before "To do" by keyboard: Space, arrow, Space.
+  const columnNames = page.getByTestId('column').getByRole('heading');
+  await page.getByRole('button', { name: 'Move Done' }).focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Space');
+  await expect(columnNames).toHaveText(['Done', 'To do']);
+
+  await page.reload();
+  await expect(columnNames).toHaveText(['Done', 'To do']);
 });
