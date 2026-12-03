@@ -11,6 +11,8 @@ export async function createApp() {
     logger: ['error', 'warn'],
     // Better Auth reads the raw body; its Nest module re-adds the JSON parser for every other route.
     bodyParser: false,
+    // Throw boot errors instead of calling process.exit, so tests can assert on them; main.ts still exits on the rejection.
+    abortOnError: false,
   });
   app.use(helmet());
   // Better Auth's reference page boots Scalar from an inline script and jsDelivr.
