@@ -1,17 +1,31 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
+import { AuthModule } from '@thallesp/nestjs-better-auth';
 import { ZodSerializerInterceptor, ZodValidationPipe } from 'nestjs-zod';
-import { validateEnv } from './env';
+import { createAuth } from './auth/auth';
+import { type Env, validateEnv } from './env';
 import { HealthController } from './health/health.controller';
 import { PrismaModule } from './prisma/prisma.module';
+import { PrismaService } from './prisma/prisma.service';
+import { UsersController } from './users/users.controller';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     PrismaModule,
+    // Registers a global guard: every route needs a session unless marked @AllowAnonymous().
+    AuthModule.forRootAsync({
+      inject: [PrismaService, ConfigService],
+      useFactory: (
+        prisma: PrismaService,
+        config: ConfigService<Env, true>,
+      ) => ({
+        auth: createAuth(prisma, config),
+      }),
+    }),
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, UsersController],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },
     { provide: APP_INTERCEPTOR, useClass: ZodSerializerInterceptor },
