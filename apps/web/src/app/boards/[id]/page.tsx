@@ -8,7 +8,7 @@ import {
   type ColumnInput,
 } from '@kanban/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, Pencil, Trash2 } from 'lucide-react';
+import { CalendarDays, Pencil, Trash2, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
@@ -59,7 +59,12 @@ export default function BoardPage() {
           <h1 className="mt-4 text-2xl font-semibold">{board.data.name}</h1>
           <div className="mt-6 flex flex-1 items-start gap-4 overflow-x-auto pb-4">
             {board.data.columns.map((column) => (
-              <ColumnView key={column.id} column={column} onChange={refresh} />
+              <ColumnView
+                key={column.id}
+                column={column}
+                members={board.data.members}
+                onChange={refresh}
+              />
             ))}
             <div className="w-72 shrink-0">
               <NameForm
@@ -82,9 +87,11 @@ export default function BoardPage() {
 
 function ColumnView({
   column,
+  members,
   onChange,
 }: {
   column: Board['columns'][number];
+  members: Board['members'];
   onChange: () => Promise<unknown>;
 }) {
   const [renaming, setRenaming] = useState(false);
@@ -170,6 +177,13 @@ function ColumnView({
                   <time dateTime={card.dueDate}>
                     {formatDate(card.dueDate)}
                   </time>
+                </span>
+              )}
+              {card.assigneeId && (
+                <span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                  <UserRound className="size-3" aria-hidden />
+                  <span className="sr-only">Assignee</span>
+                  {members.find((m) => m.userId === card.assigneeId)?.name}
                 </span>
               )}
             </Link>

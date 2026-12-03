@@ -66,6 +66,14 @@ describe('boards', () => {
       id: board.id,
       name: 'Roadmap',
       role: 'OWNER',
+      members: [
+        {
+          userId: expect.any(String),
+          name: user.name,
+          email: user.email,
+          role: 'OWNER',
+        },
+      ],
       columns: [],
     });
   });

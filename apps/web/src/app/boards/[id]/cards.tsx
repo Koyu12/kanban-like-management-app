@@ -126,6 +126,7 @@ export function CardDialog({
           <CardEditForm
             key={card.id}
             card={card}
+            members={board.members}
             onSaved={async () => {
               await onChange();
               close();
@@ -143,10 +144,12 @@ export function CardDialog({
 
 function CardEditForm({
   card,
+  members,
   onSaved,
   onDeleted,
 }: {
   card: Card;
+  members: Board['members'];
   onSaved: () => Promise<unknown>;
   onDeleted: () => Promise<unknown>;
 }) {
@@ -157,6 +160,7 @@ function CardEditForm({
       title: card.title,
       description: card.description ?? '',
       dueDate: card.dueDate,
+      assigneeId: card.assigneeId ?? '',
     },
   });
   const { errors, isSubmitting } = form.formState;
@@ -236,6 +240,27 @@ function CardEditForm({
           </Button>
         </div>
         {fieldError('dueDate')}
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`${id}-assigneeId`}>Assignee</Label>
+        <select
+          id={`${id}-assigneeId`}
+          className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30"
+          aria-invalid={!!errors.assigneeId}
+          aria-describedby={describedBy('assigneeId')}
+          {...form.register('assigneeId', {
+            // The empty option unassigns.
+            setValueAs: (v: string | null) => v || null,
+          })}
+        >
+          <option value="">Unassigned</option>
+          {members.map((m) => (
+            <option key={m.userId} value={m.userId}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+        {fieldError('assigneeId')}
       </div>
       <div className="flex items-center justify-between gap-2">
         <ConfirmDialog

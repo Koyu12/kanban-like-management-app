@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { type Card, type CardUpdate, generateKeyBetween } from '@kanban/shared';
 import { BoardsService } from '../boards/boards.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -19,6 +23,7 @@ export class CardsService {
     });
     if (!card) throw new NotFoundException('Card not found');
     await this.boards.findForUser(card.column.boardId, userId);
+    return card.column.boardId;
   }
 
   async add(columnId: string, userId: string, title: string): Promise<Card> {
@@ -44,8 +49,15 @@ export class CardsService {
   }
 
   async update(cardId: string, userId: string, input: CardUpdate) {
-    await this.checkAccess(cardId, userId);
-    const { dueDate, description } = input;
+    const boardId = await this.checkAccess(cardId, userId);
+    const { dueDate, description, assigneeId } = input;
+    if (assigneeId) {
+      const member = await this.prisma.boardMember.findUnique({
+        where: { boardId_userId: { boardId, userId: assigneeId } },
+      });
+      if (!member)
+        throw new BadRequestException('The Assignee must be a Board Member.');
+    }
     const card = await this.prisma.card.update({
       where: { id: cardId },
       data: {
@@ -55,6 +67,7 @@ export class CardsService {
           description === undefined ? undefined : description || null,
         dueDate:
           dueDate === undefined ? undefined : dueDate && new Date(dueDate),
+        assigneeId,
       },
       select: cardFields,
     });

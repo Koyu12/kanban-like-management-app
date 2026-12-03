@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { BoardRoleSchema } from './board';
+
+// Lives here, not in board.ts, so board.ts can import this file without a cycle.
+export const BoardRoleSchema = z.enum(['OWNER', 'EDITOR']);
+
+export type BoardRole = z.infer<typeof BoardRoleSchema>;
 
 /** One Board Member of a Board, with their role on it. */
 export const BoardMemberSchema = z.object({
