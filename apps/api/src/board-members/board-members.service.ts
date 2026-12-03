@@ -19,17 +19,7 @@ export class BoardMembersService {
 
   async list(boardId: string, userId: string): Promise<BoardMember[]> {
     await this.boards.findForUser(boardId, userId);
-    const members = await this.prisma.boardMember.findMany({
-      where: { boardId },
-      include: { user: true },
-      orderBy: { createdAt: 'asc' },
-    });
-    return members.map(({ user, role }) => ({
-      userId: user.id,
-      name: user.name,
-      email: user.email,
-      role,
-    }));
+    return this.boards.members(boardId);
   }
 
   async add(
@@ -67,10 +57,16 @@ export class BoardMembersService {
     await this.requireOwner(boardId, userId);
     if (memberId === userId)
       throw new BadRequestException('The Owner cannot remove themselves.');
-    // shortcut: Cards assigned to the removed Editor are unassigned with the Assignee ticket (#11).
-    const { count } = await this.prisma.boardMember.deleteMany({
-      where: { boardId, userId: memberId },
-    });
+    // Their Cards on this Board lose the Assignee but are kept, in the same transaction.
+    const [, { count }] = await this.prisma.$transaction([
+      this.prisma.card.updateMany({
+        where: { assigneeId: memberId, column: { boardId } },
+        data: { assigneeId: null },
+      }),
+      this.prisma.boardMember.deleteMany({
+        where: { boardId, userId: memberId },
+      }),
+    ]);
     if (count === 0) throw new NotFoundException('Board Member not found');
   }
 

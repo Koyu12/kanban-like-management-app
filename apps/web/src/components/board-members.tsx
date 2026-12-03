@@ -39,7 +39,9 @@ export function BoardMembers({
       api(`/boards/${boardId}/members`, { schema: BoardMemberListSchema }),
     retry: false,
   });
-  const refresh = () => queryClient.invalidateQueries({ queryKey });
+  // Refresh the whole Board too: removing an Editor unassigns their Cards.
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: ['board', boardId] });
   const isOwner = role === 'OWNER';
 
   return (

@@ -21,6 +21,8 @@ export const CardUpdateSchema = z
       .max(5000, 'Description must be at most 5000 characters')
       .nullable(),
     dueDate: z.iso.date('Due date must be a date (YYYY-MM-DD)').nullable(),
+    /** A Board Member's userId; null unassigns. */
+    assigneeId: z.string().nullable(),
   })
   .partial();
 
@@ -32,6 +34,8 @@ export const CardSchema = z.object({
   title: z.string(),
   description: z.string().nullable(),
   dueDate: z.string().nullable(),
+  /** userId of a Board Member of this Board, or null. */
+  assigneeId: z.string().nullable(),
 });
 
 export type Card = z.infer<typeof CardSchema>;

@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { Board, BoardSummary } from '@kanban/shared';
+import type { Board, BoardMember, BoardSummary } from '@kanban/shared';
 import { cardFields, toCard } from '../cards/card-row';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -40,8 +40,24 @@ export class BoardsService {
     });
     return {
       ...board,
+      members: await this.members(boardId),
       columns: columns.map((c) => ({ ...c, cards: c.cards.map(toCard) })),
     };
+  }
+
+  /** The Board's Board Members, oldest first, so the Owner leads. No access check. */
+  async members(boardId: string): Promise<BoardMember[]> {
+    const members = await this.prisma.boardMember.findMany({
+      where: { boardId },
+      include: { user: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    return members.map(({ user, role }) => ({
+      userId: user.id,
+      name: user.name,
+      email: user.email,
+      role,
+    }));
   }
 
   async listForUser(userId: string): Promise<BoardSummary[]> {

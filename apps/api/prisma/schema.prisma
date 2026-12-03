@@ -22,6 +22,7 @@ model User {
   sessions      Session[]
   accounts      Account[]
   boardMembers  BoardMember[]
+  assignedCards Card[]
 
   @@map("user")
 }
@@ -118,8 +119,11 @@ model Card {
   title       String
   description String?
   dueDate     DateTime? @db.Date
+  assigneeId  String?
+  assignee    User?     @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
   // Fractional-indexing key (ADR 0004); the migration sets COLLATE "C" so keys sort bytewise.
   position    String    @db.Text
 
   @@index([columnId, position])
+  @@index([assigneeId])
 }

@@ -54,8 +54,15 @@ export class CardsService {
   }
 
   async update(cardId: string, userId: string, input: CardUpdate) {
-    await this.checkAccess(cardId, userId);
-    const { dueDate, description } = input;
+    const boardId = await this.checkAccess(cardId, userId);
+    const { dueDate, description, assigneeId } = input;
+    if (assigneeId) {
+      const member = await this.prisma.boardMember.findUnique({
+        where: { boardId_userId: { boardId, userId: assigneeId } },
+      });
+      if (!member)
+        throw new BadRequestException('The Assignee must be a Board Member.');
+    }
     const card = await this.prisma.card.update({
       where: { id: cardId },
       data: {
@@ -65,6 +72,7 @@ export class CardsService {
           description === undefined ? undefined : description || null,
         dueDate:
           dueDate === undefined ? undefined : dueDate && new Date(dueDate),
+        assigneeId,
       },
       select: cardFields,
     });

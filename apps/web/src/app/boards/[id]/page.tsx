@@ -28,7 +28,13 @@ import {
   type ColumnInput,
 } from '@kanban/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, GripVertical, Pencil, Trash2 } from 'lucide-react';
+import {
+  CalendarDays,
+  GripVertical,
+  Pencil,
+  Trash2,
+  UserRound,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Suspense, useId, useState } from 'react';
@@ -201,6 +207,7 @@ export default function BoardPage() {
                   <ColumnView
                     key={column.id}
                     column={column}
+                    members={board.data.members}
                     onChange={refresh}
                   />
                 ))}
@@ -227,9 +234,11 @@ export default function BoardPage() {
 
 function ColumnView({
   column,
+  members,
   onChange,
 }: {
   column: Board['columns'][number];
+  members: Board['members'];
   onChange: () => Promise<unknown>;
 }) {
   const [renaming, setRenaming] = useState(false);
@@ -329,7 +338,11 @@ function ColumnView({
       >
         <ul className="mt-3 flex min-h-2 flex-col gap-2">
           {column.cards.map((card) => (
-            <CardView key={card.id} card={card} />
+            <CardView
+              key={card.id}
+              card={card}
+              assignee={members.find((m) => m.userId === card.assigneeId)}
+            />
           ))}
         </ul>
       </SortableContext>
@@ -343,8 +356,10 @@ function ColumnView({
 /** Drag it, or focus it and press Space, then the arrow keys, then Space. */
 function CardView({
   card,
+  assignee,
 }: {
   card: Board['columns'][number]['cards'][number];
+  assignee: Board['members'][number] | undefined;
 }) {
   const {
     attributes,
@@ -384,6 +399,13 @@ function CardView({
             <CalendarDays className="size-3" aria-hidden />
             <span className="sr-only">Due</span>
             <time dateTime={card.dueDate}>{formatDate(card.dueDate)}</time>
+          </span>
+        )}
+        {assignee && (
+          <span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+            <UserRound className="size-3" aria-hidden />
+            <span className="sr-only">Assignee</span>
+            {assignee.name}
           </span>
         )}
       </Link>
