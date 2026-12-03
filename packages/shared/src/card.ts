@@ -32,6 +32,8 @@ export const CardSchema = z.object({
   title: z.string(),
   description: z.string().nullable(),
   dueDate: z.string().nullable(),
+  /** Ids of this Card's Labels; the Board read carries the Labels themselves. */
+  labelIds: z.array(z.string()),
 });
 
 export type Card = z.infer<typeof CardSchema>;

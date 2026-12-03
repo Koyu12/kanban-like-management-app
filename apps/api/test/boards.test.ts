@@ -67,6 +67,7 @@ describe('boards', () => {
       name: 'Roadmap',
       role: 'OWNER',
       columns: [],
+      labels: [],
     });
   });
 

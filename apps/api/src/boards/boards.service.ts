@@ -38,9 +38,15 @@ export class BoardsService {
         cards: { orderBy: { position: 'asc' }, select: cardFields },
       },
     });
+    const labels = await this.prisma.label.findMany({
+      where: { boardId },
+      orderBy: { name: 'asc' },
+      select: { id: true, name: true, color: true },
+    });
     return {
       ...board,
       columns: columns.map((c) => ({ ...c, cards: c.cards.map(toCard) })),
+      labels,
     };
   }
 

@@ -80,6 +80,7 @@ model Board {
   updatedAt DateTime      @updatedAt
   members   BoardMember[]
   columns   Column[]
+  labels    Label[]
 }
 
 enum BoardRole {
@@ -120,6 +121,29 @@ model Card {
   dueDate     DateTime? @db.Date
   // Fractional-indexing key (ADR 0004); the migration sets COLLATE "C" so keys sort bytewise.
   position    String    @db.Text
+  labels      CardLabel[]
 
   @@index([columnId, position])
+}
+
+model Label {
+  id      String      @id @default(uuid())
+  boardId String
+  board   Board       @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  name    String
+  // #RRGGBB
+  color   String
+  cards   CardLabel[]
+
+  @@index([boardId])
+}
+
+model CardLabel {
+  cardId  String
+  card    Card   @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  labelId String
+  label   Label  @relation(fields: [labelId], references: [id], onDelete: Cascade)
+
+  @@id([cardId, labelId])
+  @@index([labelId])
 }

@@ -59,6 +59,7 @@ describe('columns', () => {
       name: 'Roadmap',
       role: 'OWNER',
       columns: [],
+      labels: [],
     });
   });
 

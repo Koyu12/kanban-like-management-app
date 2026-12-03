@@ -19,6 +19,7 @@ import {
   useForm,
   type UseFormReturn,
 } from 'react-hook-form';
+import { CardLabelsField } from '@/components/board-labels';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import {
@@ -122,6 +123,13 @@ export function CardDialog({
           <DialogTitle>Edit Card</DialogTitle>
         </DialogHeader>
         {/* Keyed so the form resets when another Card opens. */}
+        {card && (
+          <CardLabelsField
+            card={card}
+            labels={board.labels}
+            onChange={onChange}
+          />
+        )}
         {card && (
           <CardEditForm
             key={card.id}

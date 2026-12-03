@@ -12,6 +12,7 @@ import { CalendarDays, Pencil, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
+import { BoardLabels, LabelChip } from '@/components/board-labels';
 import { BoardMembers } from '@/components/board-members';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { NameForm } from '@/components/name-form';
@@ -59,7 +60,12 @@ export default function BoardPage() {
           <h1 className="mt-4 text-2xl font-semibold">{board.data.name}</h1>
           <div className="mt-6 flex flex-1 items-start gap-4 overflow-x-auto pb-4">
             {board.data.columns.map((column) => (
-              <ColumnView key={column.id} column={column} onChange={refresh} />
+              <ColumnView
+                key={column.id}
+                column={column}
+                labels={board.data.labels}
+                onChange={refresh}
+              />
             ))}
             <div className="w-72 shrink-0">
               <NameForm
@@ -70,6 +76,11 @@ export default function BoardPage() {
               />
             </div>
           </div>
+          <BoardLabels
+            boardId={id}
+            labels={board.data.labels}
+            onChange={refresh}
+          />
           <BoardMembers boardId={id} role={board.data.role} />
           <Suspense>
             <CardDialog board={board.data} onChange={refresh} />
@@ -82,9 +93,11 @@ export default function BoardPage() {
 
 function ColumnView({
   column,
+  labels,
   onChange,
 }: {
   column: Board['columns'][number];
+  labels: Board['labels'];
   onChange: () => Promise<unknown>;
 }) {
   const [renaming, setRenaming] = useState(false);
@@ -163,6 +176,15 @@ function ColumnView({
               className="block rounded-md border bg-background p-2 text-sm shadow-xs hover:bg-accent"
             >
               <span className="block break-words">{card.title}</span>
+              {card.labelIds.length > 0 && (
+                <span className="mt-1 flex flex-wrap gap-1">
+                  {labels
+                    .filter((l) => card.labelIds.includes(l.id))
+                    .map((l) => (
+                      <LabelChip key={l.id} label={l} />
+                    ))}
+                </span>
+              )}
               {card.dueDate && (
                 <span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
                   <CalendarDays className="size-3" aria-hidden />
