@@ -6,6 +6,7 @@ export const cardFields = {
   description: true,
   dueDate: true,
   labels: { select: { labelId: true } },
+  assigneeId: true,
 } as const;
 
 /** Prisma gives a DATE as UTC midnight; the API speaks YYYY-MM-DD. */
@@ -15,6 +16,7 @@ export function toCard(row: {
   description: string | null;
   dueDate: Date | null;
   labels: { labelId: string }[];
+  assigneeId: string | null;
 }): Card {
   const { labels, ...card } = row;
   return {

@@ -9,6 +9,7 @@ type Card = {
   title: string;
   description: string | null;
   dueDate: string | null;
+  assigneeId: string | null;
 };
 
 describe('cards', () => {
@@ -75,6 +76,7 @@ describe('cards', () => {
       description: null,
       dueDate: null,
       labelIds: [],
+      assigneeId: null,
     });
     expect((await cardsIn(user.cookie, boardId)).map((c) => c.title)).toEqual([
       'Write spec',
@@ -102,6 +104,7 @@ describe('cards', () => {
       description: 'All of it',
       dueDate: '2027-01-31',
       labelIds: [],
+      assigneeId: null,
     };
     expect(res.status).toBe(200);
     expect(res.body).toEqual(edited);
@@ -129,6 +132,7 @@ describe('cards', () => {
         description: null,
         dueDate: null,
         labelIds: [],
+        assigneeId: null,
       },
     ]);
   });
