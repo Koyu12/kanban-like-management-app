@@ -1,4 +1,5 @@
 export * from './board';
+export * from './board-member';
 export * from './card';
 export * from './column';
 export * from './health';

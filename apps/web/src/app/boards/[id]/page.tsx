@@ -12,6 +12,7 @@ import { CalendarDays, Pencil, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
+import { BoardMembers } from '@/components/board-members';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { NameForm } from '@/components/name-form';
 import { Button } from '@/components/ui/button';
@@ -69,6 +70,7 @@ export default function BoardPage() {
               />
             </div>
           </div>
+          <BoardMembers boardId={id} role={board.data.role} />
           <Suspense>
             <CardDialog board={board.data} onChange={refresh} />
           </Suspense>

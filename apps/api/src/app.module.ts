@@ -5,6 +5,7 @@ import { AuthModule } from '@thallesp/nestjs-better-auth';
 import { ZodSerializerInterceptor, ZodValidationPipe } from 'nestjs-zod';
 import { createAuth } from './auth/auth';
 import { SignInMethodsController } from './auth/sign-in-methods.controller';
+import { BoardMembersModule } from './board-members/board-members.module';
 import { BoardsModule } from './boards/boards.module';
 import { CardsModule } from './cards/cards.module';
 import { ColumnsModule } from './columns/columns.module';
@@ -29,6 +30,7 @@ import { UsersController } from './users/users.controller';
       }),
     }),
     BoardsModule,
+    BoardMembersModule,
     ColumnsModule,
     CardsModule,
   ],
