@@ -10,14 +10,14 @@ const COPY = {
   'sign-in': {
     title: 'Sign in',
     submit: 'Sign in',
-    switchText: 'No account yet?',
+    switchText: 'New here?',
     switchLink: 'Sign up',
     switchHref: '/sign-up',
   },
   'sign-up': {
-    title: 'Create your account',
+    title: 'Sign up',
     submit: 'Sign up',
-    switchText: 'Already have an account?',
+    switchText: 'Already signed up?',
     switchLink: 'Sign in',
     switchHref: '/sign-in',
   },

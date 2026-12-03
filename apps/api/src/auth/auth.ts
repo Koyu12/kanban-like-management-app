@@ -21,11 +21,7 @@ export function createAuth(
     // shortcut: the client IP comes from X-Forwarded-For as sent, which a client can spoof and the Next rewrite
     // does not set; set `advanced.ipAddress.trustedProxies` once the hosting chain is known (deploy ticket).
     rateLimit: { enabled: true },
-    advanced: {
-      // Cookies are httpOnly and SameSite=Lax by default; Secure everywhere but local dev and tests.
-      useSecureCookies:
-        config.get('NODE_ENV', { infer: true }) === 'production',
-    },
+    // Cookies are httpOnly and SameSite=Lax by default, and Secure (with a `__Secure-` prefix) whenever BETTER_AUTH_URL is https.
     // Serves the auth API reference at /api/auth/reference.
     plugins: [openAPI()],
   });

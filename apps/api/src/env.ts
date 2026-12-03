@@ -1,14 +1,11 @@
 import { z } from 'zod';
 
 export const EnvSchema = z.object({
-  NODE_ENV: z
-    .enum(['development', 'test', 'production'])
-    .default('development'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   PORT: z.coerce.number().int().positive().default(4000),
   // Signs session cookies; generate with `openssl rand -base64 32`.
   BETTER_AUTH_SECRET: z.string().min(32),
-  // The origin the browser sees (the web app), since it proxies /api/* (ADR 0001).
+  // The origin the browser sees (the web app), since it proxies /api/* (ADR 0001). https makes session cookies Secure.
   BETTER_AUTH_URL: z.url(),
 });
 

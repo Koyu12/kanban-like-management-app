@@ -29,7 +29,7 @@ export default function HomePage() {
   // The cookie let the proxy through but the session is gone (expired or revoked).
   const signedOut = me.error instanceof UnauthorizedError;
   useEffect(() => {
-    if (signedOut) router.replace('/sign-in');
+    if (signedOut) router.replace('/sign-in?next=%2F');
   }, [signedOut, router]);
 
   async function signOut() {
